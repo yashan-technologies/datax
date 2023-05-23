@@ -329,6 +329,13 @@
             </includes>
             <outputDirectory>datax</outputDirectory>
         </fileSet>
+		<fileSet>
+            <directory>yashandbwriter/target/datax/</directory>
+            <includes>
+                <include>**/*.*</include>
+            </includes>
+            <outputDirectory>datax</outputDirectory>
+        </fileSet>
         <fileSet>
             <directory>sqlserverwriter/target/datax/</directory>
             <includes>

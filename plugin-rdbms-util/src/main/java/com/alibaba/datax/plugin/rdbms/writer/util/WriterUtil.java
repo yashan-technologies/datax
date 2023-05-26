@@ -123,14 +123,21 @@ public final class WriterUtil {
                 ((dataBaseType == DataBaseType.MySql || dataBaseType == DataBaseType.Tddl) && writeMode.trim().toLowerCase().startsWith("update"))
                 ) {
             //update只在mysql下使用
-
             writeDataSqlTemplate = new StringBuilder()
                     .append("INSERT INTO %s (").append(StringUtils.join(columnHolders, ","))
                     .append(") VALUES(").append(StringUtils.join(valueHolders, ","))
                     .append(")")
                     .append(onDuplicateKeyUpdateString(columnHolders))
                     .toString();
-        } else {
+        } else if (dataBaseType==DataBaseType.YashanDB && writeMode.trim().toLowerCase().startsWith("update")) {
+            //INSERT INTO area VALUES('01','yangmeng','Shanghai') ON DUPLICATE KEY UPDATE DHQ = 'DUPLICATE2', area_name='area_name'
+            writeDataSqlTemplate = new StringBuilder()
+                    .append("INSERT INTO %s (").append(StringUtils.join(columnHolders, ","))
+                    .append(") VALUES(").append(StringUtils.join(valueHolders, ","))
+                    .append(")")
+                    .append(onDuplicateKeyYashanDBUpdateString(columnHolders))
+                    .toString();
+        }else {
 
             //这里是保护,如果其他错误的使用了update,需要更换为replace
             if (writeMode.trim().toLowerCase().startsWith("update")) {
@@ -165,6 +172,35 @@ public final class WriterUtil {
         }
 
         return sb.toString();
+    }
+    public static String onDuplicateKeyYashanDBUpdateString(List<String> columnHolders){
+        if (columnHolders == null || columnHolders.size() < 1) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append(" ON DUPLICATE KEY UPDATE ");
+        boolean first = true;
+        for(String column:columnHolders){
+            if(!first){
+                sb.append(",");
+            }else{
+                first = false;
+            }
+            sb.append(column);
+            sb.append("=");
+            sb.append("?");
+        }
+
+        return sb.toString();
+    }
+
+    public static void main(String[] args) {
+        ArrayList<String> strings = new ArrayList<>();
+        strings.add("11");
+        strings.add("22");
+        strings.add("33");
+
+        System.out.println(onDuplicateKeyUpdateString(strings));
     }
 
     public static void preCheckPrePareSQL(Configuration originalConfig, DataBaseType type) {

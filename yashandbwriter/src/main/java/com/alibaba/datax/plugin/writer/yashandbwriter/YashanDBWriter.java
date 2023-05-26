@@ -27,8 +27,9 @@ public class YashanDBWriter extends Writer {
         @Override
         public void init() {
             this.originalConfig = super.getPluginJobConf();
-            String writeMode = this.originalConfig.getString(Key.WRITE_MODE);
-            if (null != writeMode) {
+            String writeMode = this.originalConfig.getString(Key.WRITE_MODE, "insert");
+            String s = writeMode.trim().toLowerCase();
+            if (!s.equals("update") && !s.equals("insert")) {
                 throw DataXException
                         .asDataXException(
                                 DBUtilErrorCode.CONF_ERROR,

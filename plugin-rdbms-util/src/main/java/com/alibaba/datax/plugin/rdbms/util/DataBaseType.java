@@ -85,6 +85,15 @@ public enum DataBaseType {
         String suffix = null;
         switch (this) {
             case MySql:
+
+                //No suitable driver found for ["jdbc:mysql://192.168.3.216:3306/CHECK"]?yearIsDateType=false&zeroDateTimeBehavior=convertToNull&rewriteBatchedStatements=true&tinyInt1isBit=false
+                if (jdbc.contains("[\"")){
+                    jdbc = jdbc.replaceAll("\\[\"", "");
+                }
+                if (jdbc.contains("\"]")){
+                    jdbc = jdbc.replaceAll("\"]", "");
+                }
+
                 suffix = "yearIsDateType=false&zeroDateTimeBehavior=convertToNull&rewriteBatchedStatements=true&tinyInt1isBit=false";
                 if (jdbc.contains("?")) {
                     result = jdbc + "&" + suffix;

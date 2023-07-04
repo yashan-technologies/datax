@@ -73,6 +73,7 @@
         <module>plugin-rdbms-util</module>
         <module>plugin-unstructured-storage-util</module>
         <module>yashandbwriter</module>
+        <module>clickhousereader</module>
 
     </modules>
 

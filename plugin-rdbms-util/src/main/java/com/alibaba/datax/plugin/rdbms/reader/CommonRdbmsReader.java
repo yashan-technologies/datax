@@ -131,6 +131,70 @@ public class CommonRdbmsReader {
         // 作为日志显示信息时，需要附带的通用信息。比如信息所对应的数据库连接等信息，针对哪个表做的操作
         private String basicMsg;
 
+        public DataBaseType getDataBaseType() {
+            return dataBaseType;
+        }
+
+        public void setDataBaseType(DataBaseType dataBaseType) {
+            this.dataBaseType = dataBaseType;
+        }
+
+        public int getTaskGroupId() {
+            return taskGroupId;
+        }
+
+        public void setTaskGroupId(int taskGroupId) {
+            this.taskGroupId = taskGroupId;
+        }
+
+        public int getTaskId() {
+            return taskId;
+        }
+
+        public void setTaskId(int taskId) {
+            this.taskId = taskId;
+        }
+
+        public String getUsername() {
+            return username;
+        }
+
+        public void setUsername(String username) {
+            this.username = username;
+        }
+
+        public String getPassword() {
+            return password;
+        }
+
+        public void setPassword(String password) {
+            this.password = password;
+        }
+
+        public String getJdbcUrl() {
+            return jdbcUrl;
+        }
+
+        public void setJdbcUrl(String jdbcUrl) {
+            this.jdbcUrl = jdbcUrl;
+        }
+
+        public String getMandatoryEncoding() {
+            return mandatoryEncoding;
+        }
+
+        public void setMandatoryEncoding(String mandatoryEncoding) {
+            this.mandatoryEncoding = mandatoryEncoding;
+        }
+
+        public String getBasicMsg() {
+            return basicMsg;
+        }
+
+        public void setBasicMsg(String basicMsg) {
+            this.basicMsg = basicMsg;
+        }
+
         public Task(DataBaseType dataBaseType) {
             this(dataBaseType, -1, -1);
         }

@@ -309,7 +309,6 @@ public class CommonRdbmsReader {
                                      TaskPluginCollector taskPluginCollector) {
             Record record = recordSender.createRecord();
             HashSet<Integer> set = new HashSet<>(); // just debug
-
             try {
                 for (int i = 1; i <= columnNumber; i++) {
                     int columnType = metaData.getColumnType(i);
@@ -387,8 +386,13 @@ public class CommonRdbmsReader {
                         // warn: bit(1) -> Types.BIT 可使用BoolColumn
                         // warn: bit(>1) -> Types.VARBINARY 可使用BytesColumn
                         case Types.BOOLEAN:
-                        case Types.BIT:
                             record.addColumn(new BoolColumn(rs.getBoolean(i)));
+                        case Types.BIT:
+                            if(rs.getMetaData().getColumnDisplaySize(i)==1) // todo: is this ok?
+                                record.addColumn(new BoolColumn(rs.getBoolean(i)));
+                            else {
+                                record.addColumn(new LongColumn(rs.getLong(i)));
+                            }
                             break;
 
                         case Types.NULL:

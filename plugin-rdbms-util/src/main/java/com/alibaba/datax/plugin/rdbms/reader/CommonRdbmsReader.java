@@ -308,12 +308,11 @@ public class CommonRdbmsReader {
         protected Record buildRecord(RecordSender recordSender, ResultSet rs, ResultSetMetaData metaData, int columnNumber, String mandatoryEncoding,
                                      TaskPluginCollector taskPluginCollector) {
             Record record = recordSender.createRecord();
-            HashSet<Integer> set = new HashSet<>(); // just debug
-
+            List<Integer> list = new ArrayList<>(); // just debug
             try {
                 for (int i = 1; i <= columnNumber; i++) {
                     int columnType = metaData.getColumnType(i);
-                    set.add(columnType);
+                    list.add(columnType);
                     switch (columnType) {
                         case Types.CHAR:
                         case Types.NCHAR:
@@ -387,8 +386,13 @@ public class CommonRdbmsReader {
                         // warn: bit(1) -> Types.BIT 可使用BoolColumn
                         // warn: bit(>1) -> Types.VARBINARY 可使用BytesColumn
                         case Types.BOOLEAN:
-                        case Types.BIT:
                             record.addColumn(new BoolColumn(rs.getBoolean(i)));
+                        case Types.BIT:
+                            if(rs.getMetaData().getColumnDisplaySize(i)==1) // todo: is this ok?
+                                record.addColumn(new BoolColumn(rs.getBoolean(i)));
+                            else {
+                                record.addColumn(new LongColumn(rs.getLong(i)));
+                            }
                             break;
 
                         case Types.NULL:
@@ -411,7 +415,7 @@ public class CommonRdbmsReader {
                     }
                 }
             } catch (Exception e) {
-                LOG.info("### catch dirty record # Reader::DataType Set:: {}", set);
+                LOG.info("### catch dirty record # Reader::DataType List:: {}", list);
                 if (IS_DEBUG) {
                     LOG.debug("read data " + record.toString()
                             + " occur exception:", e);

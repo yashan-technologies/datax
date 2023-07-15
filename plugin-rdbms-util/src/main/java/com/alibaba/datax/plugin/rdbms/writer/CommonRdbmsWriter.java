@@ -408,6 +408,7 @@ public class CommonRdbmsWriter {
                 throws SQLException {
             for (int i = 0; i < this.columnNumber; i++) {
                 int columnSqltype = this.resultSetMetaData.getMiddle().get(i);
+//                LOG.info("### Writer: columnSqlType:{}", columnSqltype);
                 String typeName = this.resultSetMetaData.getRight().get(i);
                 preparedStatement = fillPreparedStatementColumnType(preparedStatement, i, columnSqltype, typeName,
                         record.getColumn(i));

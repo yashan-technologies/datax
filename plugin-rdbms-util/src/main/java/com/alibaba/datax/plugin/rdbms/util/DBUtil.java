@@ -520,7 +520,8 @@ public final class DBUtil {
             rs = statement.executeQuery(queryColumnSql);
             ResultSetMetaData rsMetaData = rs.getMetaData();
             for (int i = 0, len = rsMetaData.getColumnCount(); i < len; i++) {
-                columns.add(rsMetaData.getColumnName(i + 1));
+                // for yashanwriter, case-sensitive
+                columns.add("\""+rsMetaData.getColumnName(i + 1)+"\"");
             }
 
         } catch (SQLException e) {

@@ -565,7 +565,7 @@ public class CommonRdbmsWriter {
                 // warn: bit(1) -> Types.BIT 可使用setBoolean
                 // warn: bit(>1) -> Types.VARBINARY 可使用setBytes
                 case Types.BIT:
-                    if (this.dataBaseType == DataBaseType.MySql) {
+                    if(this.dataBaseType == DataBaseType.MySql && column.getByteSize() == 1){ // todo is this ok?
                         preparedStatement.setBoolean(columnIndex + 1, column.asBoolean());
                         if (dataBaseType==DataBaseType.YashanDB)
                          preparedStatement.setBoolean(columnIndex + 1+columnNumber, column.asBoolean());
@@ -574,6 +574,7 @@ public class CommonRdbmsWriter {
                         if (dataBaseType==DataBaseType.YashanDB)
                             preparedStatement.setString(columnIndex + 1+columnNumber, column.asString());
                     }
+//                    }
                     break;
                 default:
                     throw DataXException

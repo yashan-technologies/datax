@@ -1,14 +1,13 @@
 {
-    "name": "yashandbwriter",
+    "name": "yashanreader",
     "parameter": {
         "username": "",
         "password": "",
         "column": [],
-        "preSql": [],
         "connection": [
             {
-                "jdbcUrl": "",
-                "table": []
+                "table": [],
+                "jdbcUrl": []
             }
         ]
     }

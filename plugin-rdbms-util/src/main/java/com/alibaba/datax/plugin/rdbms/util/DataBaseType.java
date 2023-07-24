@@ -15,7 +15,6 @@ public enum DataBaseType {
     Tddl("mysql", "com.mysql.jdbc.Driver"),
     DRDS("drds", "com.mysql.jdbc.Driver"),
     Oracle("oracle", "oracle.jdbc.OracleDriver"),
-    YashanDB("YashanDB", "com.yashandb.jdbc.Driver"),
     SQLServer("sqlserver", "com.microsoft.sqlserver.jdbc.SQLServerDriver"),
     PostgreSQL("postgresql", "org.postgresql.Driver"),
     RDBMS("rdbms", "com.alibaba.datax.plugin.rdbms.util.DataBaseType"),
@@ -56,8 +55,6 @@ public enum DataBaseType {
                 }
                 break;
             case Oracle:
-            case YashanDB:
-                break;
             case YashanDB:
                 break;
             case SQLServer:
@@ -112,8 +109,6 @@ public enum DataBaseType {
                 }
                 break;
             case Oracle:
-            case YashanDB:
-                break;
             case YashanDB:
                 break;
             case SQLServer:
@@ -186,8 +181,6 @@ public enum DataBaseType {
             case Oracle:
             case YashanDB:
                 break;
-            case YashanDB:
-                break;
             case SQLServer:
                 result = "[" + columnName + "]";
                 break;
@@ -211,8 +204,6 @@ public enum DataBaseType {
                 result = "`" + tableName.replace("`", "``") + "`";
                 break;
             case Oracle:
-            case YashanDB:
-                break;
             case YashanDB:
                 break;
             case SQLServer:

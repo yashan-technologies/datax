@@ -335,8 +335,7 @@ public class CommonRdbmsReader {
                         case Types.NCLOB:
                         case OracleTypes.INTERVALYM:
                         case OracleTypes.INTERVALDS:
-                            String rsString = rs.getString(i);
-                            record.addColumn(new StringColumn(rsString));
+                            record.addColumn(new StringColumn(rs.getString(i)));
                             break;
 
                         case Types.SMALLINT:
@@ -387,8 +386,9 @@ public class CommonRdbmsReader {
                         // warn: bit(>1) -> Types.VARBINARY 可使用BytesColumn
                         case Types.BOOLEAN:
                             record.addColumn(new BoolColumn(rs.getBoolean(i)));
+                            break;
                         case Types.BIT:
-                            if(rs.getMetaData().getColumnDisplaySize(i)==1) // todo: is this ok?
+                            if (rs.getMetaData().getColumnDisplaySize(i) == 1) // todo: is this ok?
                                 record.addColumn(new BoolColumn(rs.getBoolean(i)));
                             else {
                                 record.addColumn(new LongColumn(rs.getLong(i)));

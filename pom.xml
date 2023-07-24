@@ -49,34 +49,19 @@
 
         <!-- reader -->
         <module>mysqlreader</module>
-
         <module>oraclereader</module>
-<!--        <module>cassandrareader</module>-->
-<!--        <module>oceanbasev10reader</module>-->
-<!--        <module>rdbmsreader</module>-->
-
-
-
         <module>streamreader</module>
-
-
+        <module>clickhousereader</module>
+        <module>yashanreader</module>
         <!-- writer -->
         <module>mysqlwriter</module>
-
         <module>oraclewriter</module>
-
-
-
-
         <module>streamwriter</module>
-
-
-
+        <module>yashanwriter</module>
         <!-- common support module -->
         <module>plugin-rdbms-util</module>
         <module>plugin-unstructured-storage-util</module>
-        <module>yashandbwriter</module>
-        <module>clickhousereader</module>
+
 
     </modules>
 

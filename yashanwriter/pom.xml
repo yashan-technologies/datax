@@ -2,17 +2,14 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
-    <modelVersion>4.0.0</modelVersion>
     <parent>
-        <groupId>com.alibaba.datax</groupId>
         <artifactId>datax-all</artifactId>
+        <groupId>com.alibaba.datax</groupId>
         <version>0.0.1-SNAPSHOT</version>
     </parent>
 
-<!--    <groupId>cn.sics.datax.plugin.writer.yashanwriter</groupId>-->
+    <modelVersion>4.0.0</modelVersion>
     <artifactId>yashanwriter</artifactId>
-    <name>yashanwriter</name>
-    <packaging>jar</packaging>
 
     <properties>
         <maven.compiler.source>8</maven.compiler.source>
@@ -33,12 +30,6 @@
     </repositories>
 
     <dependencies>
-        <dependency>
-            <groupId>com.yashandb.jdbc</groupId>
-            <artifactId>yashandb-jdbc</artifactId>
-            <version>1.4.0</version>
-            <scope>compile</scope>
-        </dependency>
         <dependency>
             <groupId>com.alibaba.datax</groupId>
             <artifactId>datax-common</artifactId>
@@ -64,9 +55,10 @@
             <version>${datax-project-version}</version>
         </dependency>
         <dependency>
-            <groupId>commons-codec</groupId>
-            <artifactId>commons-codec</artifactId>
-            <version>1.9</version>
+            <groupId>com.yashandb.jdbc</groupId>
+            <artifactId>yashandb-jdbc</artifactId>
+            <version>1.4.0</version>
+            <scope>compile</scope>
         </dependency>
     </dependencies>
     <build>
@@ -101,4 +93,5 @@
             </plugin>
         </plugins>
     </build>
+
 </project>

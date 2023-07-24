@@ -9,7 +9,6 @@ package com.alibaba.datax.plugin.reader.clickhousereader; /**
 //
 
 
-
 import com.alibaba.datax.common.element.BoolColumn;
 import com.alibaba.datax.common.element.BytesColumn;
 import com.alibaba.datax.common.element.DateColumn;
@@ -29,10 +28,8 @@ import com.alibaba.datax.plugin.rdbms.util.DBUtil;
 import com.alibaba.datax.plugin.rdbms.util.DBUtilErrorCode;
 import com.alibaba.datax.plugin.rdbms.util.DataBaseType;
 import com.alibaba.datax.plugin.rdbms.util.RdbmsException;
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.ResultSetMetaData;
-import java.sql.Statement;
+
+import java.sql.*;
 
 import com.alibaba.fastjson2.JSON;
 import org.apache.commons.lang3.StringUtils;
@@ -90,7 +87,7 @@ public class SubCommonClickhouseReader extends CommonRdbmsReader {
                 allResultPerfRecord.start();
                 long rsNextUsedTime = 0L;
 
-                for(long lastTime = System.nanoTime(); rs.next(); lastTime = System.nanoTime()) {
+                for (long lastTime = System.nanoTime(); rs.next(); lastTime = System.nanoTime()) {
                     rsNextUsedTime += System.nanoTime() - lastTime;
                     this.transportOneRecord(recordSender, rs, metaData, columnNumber, mandatoryEncoding, taskPluginCollector);
                 }
@@ -100,7 +97,7 @@ public class SubCommonClickhouseReader extends CommonRdbmsReader {
             } catch (Exception var29) {
                 throw RdbmsException.asQueryException(dataBaseType, var29, querySql, table, username);
             } finally {
-                DBUtil.closeDBResources((Statement)null, conn);
+                DBUtil.closeDBResources((Statement) null, conn);
             }
         }
 
@@ -108,14 +105,14 @@ public class SubCommonClickhouseReader extends CommonRdbmsReader {
             Record record = recordSender.createRecord();
 
             try {
-                for(int i = 1; i <= columnNumber; ++i) {
+                for (int i = 1; i <= columnNumber; ++i) {
                     switch (metaData.getColumnType(i)) {
-                        case -16:
-                        case -15:
-                        case -9:
-                        case -1:
-                        case 1:
-                        case 12:
+                        case Types.LONGNVARCHAR:
+                        case Types.NCHAR:
+                        case Types.NVARCHAR:
+                        case Types.CHAR:
+                        case Types.VARCHAR:
+                        case Types.LONGVARCHAR:
                             String rawData;
                             if (StringUtils.isBlank(mandatoryEncoding)) {
                                 rawData = rs.getString(i);
@@ -125,23 +122,23 @@ public class SubCommonClickhouseReader extends CommonRdbmsReader {
 
                             record.addColumn(new StringColumn(rawData));
                             break;
-                        case -7:
-                        case 16:
+                        case Types.BIT:
+                        case Types.BOOLEAN:
                             record.addColumn(new BoolColumn(rs.getBoolean(i)));
                             break;
-                        case -6:
-                        case -5:
-                        case 4:
-                        case 5:
+                        case Types.TINYINT:
+                        case Types.BIGINT:
+                        case Types.SMALLINT:
+                        case Types.INTEGER:
                             record.addColumn(new LongColumn(rs.getString(i)));
                             break;
-                        case -4:
-                        case -3:
-                        case -2:
-                        case 2004:
+                        case Types.LONGVARBINARY:
+                        case Types.VARBINARY:
+                        case Types.BINARY:
+                        case Types.BLOB:
                             record.addColumn(new BytesColumn(rs.getBytes(i)));
                             break;
-                        case 0:
+                        case Types.NULL:
                             String stringData = null;
                             if (rs.getObject(i) != null) {
                                 stringData = rs.getObject(i).toString();
@@ -149,35 +146,35 @@ public class SubCommonClickhouseReader extends CommonRdbmsReader {
 
                             record.addColumn(new StringColumn(stringData));
                             break;
-                        case 2:
-                        case 3:
+                        case Types.NUMERIC:
+                        case Types.DECIMAL:
                             record.addColumn(new DoubleColumn(rs.getString(i)));
                             break;
-                        case 6:
-                        case 7:
-                        case 8:
+                        case Types.FLOAT:
+                        case Types.REAL:
+                        case Types.DOUBLE:
                             record.addColumn(new DoubleColumn(rs.getString(i)));
                             break;
-                        case 91:
+                        case Types.DATE:
                             if (metaData.getColumnTypeName(i).equalsIgnoreCase("year")) {
                                 record.addColumn(new LongColumn(rs.getInt(i)));
                             } else {
                                 record.addColumn(new DateColumn(rs.getDate(i)));
                             }
                             break;
-                        case 92:
+                        case Types.TIME:
                             record.addColumn(new DateColumn(rs.getTime(i)));
                             break;
-                        case 93:
+                        case Types.TIMESTAMP:
                             record.addColumn(new DateColumn(rs.getTimestamp(i)));
                             break;
-                        case 1111:
-                        case 2005:
-                        case 2011:
+                        case Types.OTHER:
+                        case Types.CLOB:
+                        case Types.NCLOB:
                             record.addColumn(new StringColumn(rs.getString(i)));
                             break;
-                        case 2003:
-                            Object data = ((ClickHouseArray)rs.getObject(i)).getArray();
+                        case Types.ARRAY:
+                            Object data = ((ClickHouseArray) rs.getObject(i)).getArray();
                             String arrayData = data != null ? JSON.toJSONString(data) : null;
                             record.addColumn(new StringColumn(arrayData));
                             break;
@@ -192,7 +189,7 @@ public class SubCommonClickhouseReader extends CommonRdbmsReader {
 
                 taskPluginCollector.collectDirtyRecord(record, var13);
                 if (var13 instanceof DataXException) {
-                    throw (DataXException)var13;
+                    throw (DataXException) var13;
                 }
             }
 

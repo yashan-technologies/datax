@@ -9,13 +9,25 @@
     </parent>
 
     <modelVersion>4.0.0</modelVersion>
-    <artifactId>yashandbwriter</artifactId>
+    <artifactId>yashanreader</artifactId>
 
     <properties>
         <maven.compiler.source>8</maven.compiler.source>
         <maven.compiler.target>8</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
+
+    <repositories>
+        <repository>
+            <id>sics</id>
+            <name>sics</name>
+            <url>https://maven.yasdb.com/repository/maven-public/</url>
+            <layout>default</layout>
+            <snapshots>
+                <enabled>true</enabled>
+            </snapshots>
+        </repository>
+    </repositories>
 
     <dependencies>
         <dependency>
@@ -43,19 +55,13 @@
             <artifactId>plugin-rdbms-util</artifactId>
             <version>${datax-project-version}</version>
         </dependency>
-
-
         <dependency>
-            <groupId>com.sics</groupId>
-            <artifactId>ys-jdbc</artifactId>
-            <version>1.1.0</version>
+            <groupId>com.yashandb.jdbc</groupId>
+            <artifactId>yashandb-jdbc</artifactId>
+            <version>1.4.0</version>
+            <scope>compile</scope>
         </dependency>
-
-
     </dependencies>
-
-
-
     <build>
         <plugins>
             <!-- compiler plugin -->

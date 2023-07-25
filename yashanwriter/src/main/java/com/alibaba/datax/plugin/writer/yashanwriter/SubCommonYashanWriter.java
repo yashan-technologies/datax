@@ -37,6 +37,7 @@ public class SubCommonYashanWriter extends CommonRdbmsWriter {
                 case Types.LONGNVARCHAR:
                 case Types.SQLXML:
                 case Types.ROWID:
+                case YasTypes.JSON:
                 case YasTypes.YM_INTERVAL:
                 case YasTypes.DS_INTERVAL:
                     preparedStatement.setString(columnIndex + 1, column

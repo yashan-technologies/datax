@@ -1,22 +1,35 @@
 package com.alibaba.datax.plugin.writer.yashanwriter;
 
 import com.alibaba.datax.common.element.Column;
+import com.alibaba.datax.common.element.Record;
 import com.alibaba.datax.common.exception.DataXException;
+import com.alibaba.datax.common.util.Configuration;
 import com.alibaba.datax.plugin.rdbms.YasTypes;
+import com.alibaba.datax.plugin.rdbms.util.DBUtil;
 import com.alibaba.datax.plugin.rdbms.util.DBUtilErrorCode;
 import com.alibaba.datax.plugin.rdbms.util.DataBaseType;
 import com.alibaba.datax.plugin.rdbms.writer.CommonRdbmsWriter;
+import com.yashandb.jdbc.YasStatement;
 
+import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Types;
+import java.util.List;
 
 public class SubCommonYashanWriter extends CommonRdbmsWriter {
 
     public static class Task extends CommonRdbmsWriter.Task {
 
+        private boolean batchError;
+
         public Task(DataBaseType dataBaseType) {
             super(dataBaseType);
+        }
+
+        public void init(Configuration writerSliceConfig) {
+            super.init(writerSliceConfig);
+            batchError = writerSliceConfig.getBool("batchError", false);
         }
 
 
@@ -196,6 +209,41 @@ public class SubCommonYashanWriter extends CommonRdbmsWriter {
                                                     .get(columnIndex)));
             }
             return preparedStatement;
+        }
+
+        @Override
+        protected void doBatchInsert(Connection connection, List<Record> buffer)
+                throws SQLException {
+            PreparedStatement preparedStatement = null;
+            try {
+                connection.setAutoCommit(false);
+                preparedStatement = connection
+                        .prepareStatement(this.writeRecordSql);
+                ((YasStatement) preparedStatement).setIsBatchError(batchError);
+                LOG.info("### Writer Sql:: {}", this.writeRecordSql);
+                for (Record record : buffer) {
+                    preparedStatement = fillPreparedStatement(
+                            preparedStatement, record);
+                    preparedStatement.addBatch();
+                }
+                int[] affectRows = preparedStatement.executeBatch();
+                int count=0;
+                for (int row : affectRows) {
+                    if(row==-1) {
+                        count++;
+                    }
+                }
+                connection.commit();
+            } catch (SQLException e) {
+                LOG.warn("回滚此次写入, 采用每次写入一行方式提交. 因为:" + e.getMessage());
+                connection.rollback();
+                doOneInsert(connection, buffer);
+            } catch (Exception e) {
+                throw DataXException.asDataXException(
+                        DBUtilErrorCode.WRITE_DATA_ERROR, e);
+            } finally {
+                DBUtil.closeDBResources(preparedStatement, null);
+            }
         }
     }
 

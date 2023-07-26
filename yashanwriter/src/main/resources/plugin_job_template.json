@@ -4,6 +4,7 @@
         "username": "",
         "password": "",
         "writeMode": "",
+        "batchError": false,
         "column": [],
         "session": [],
         "preSql": [],

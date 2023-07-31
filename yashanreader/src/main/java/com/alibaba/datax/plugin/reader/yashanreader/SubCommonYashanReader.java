@@ -110,9 +110,6 @@ public class SubCommonYashanReader extends CommonRdbmsReader {
 
                         case Types.BOOLEAN:
                             boolean b = rs.getBoolean(i);
-                            LOG.info("### bool_col: {}", b);
-                            BoolColumn boolColumn = new BoolColumn(b);
-                            LOG.info("### BoolColumn: {}", boolColumn);
                             record.addColumn(new BoolColumn(b));
                             break;
 
@@ -156,7 +153,6 @@ public class SubCommonYashanReader extends CommonRdbmsReader {
                     throw (DataXException) e;
                 }
             }
-            LOG.info("### Reader::DataType List:: {}", list);
             return record;
         }
     }

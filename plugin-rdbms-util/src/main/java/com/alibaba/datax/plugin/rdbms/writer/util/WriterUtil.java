@@ -16,6 +16,7 @@ import org.slf4j.LoggerFactory;
 import java.sql.Connection;
 import java.sql.Statement;
 import java.util.*;
+import java.util.stream.Collectors;
 
 public final class WriterUtil {
     private static final Logger LOG = LoggerFactory.getLogger(WriterUtil.class);
@@ -92,7 +93,7 @@ public final class WriterUtil {
         return renderedSqls;
     }
 
-    public static void executeSqls(Connection conn, List<String> sqls, String basicMessage,DataBaseType dataBaseType) {
+    public static void executeSqls(Connection conn, List<String> sqls, String basicMessage, DataBaseType dataBaseType) {
         Statement stmt = null;
         String currentSql = null;
         try {
@@ -102,7 +103,7 @@ public final class WriterUtil {
                 DBUtil.executeSqlWithoutResultSet(stmt, sql);
             }
         } catch (Exception e) {
-            throw RdbmsException.asQueryException(dataBaseType,e,currentSql,null,null);
+            throw RdbmsException.asQueryException(dataBaseType, e, currentSql, null, null);
         } finally {
             DBUtil.closeDBResources(null, stmt, null);
         }
@@ -121,7 +122,7 @@ public final class WriterUtil {
         String writeDataSqlTemplate;
         if (forceUseUpdate ||
                 ((dataBaseType == DataBaseType.MySql || dataBaseType == DataBaseType.Tddl) && writeMode.trim().toLowerCase().startsWith("update"))
-                ) {
+        ) {
             //update只在mysql下使用
             writeDataSqlTemplate = new StringBuilder()
                     .append("INSERT INTO %s (").append(StringUtils.join(columnHolders, ","))
@@ -129,15 +130,15 @@ public final class WriterUtil {
                     .append(")")
                     .append(onDuplicateKeyUpdateString(columnHolders))
                     .toString();
-        } else if (dataBaseType==DataBaseType.YashanDB && writeMode.trim().toLowerCase().startsWith("update")) {
+        } else if (dataBaseType == DataBaseType.YashanDB && writeMode.trim().toLowerCase().startsWith("update")) {
             //INSERT INTO area VALUES('01','yangmeng','Shanghai') ON DUPLICATE KEY UPDATE DHQ = 'DUPLICATE2', area_name='area_name'
             writeDataSqlTemplate = new StringBuilder()
                     .append("INSERT INTO %s (").append(StringUtils.join(columnHolders, ","))
                     .append(") VALUES(").append(StringUtils.join(valueHolders, ","))
                     .append(")")
-                    .append(onDuplicateKeyYashanDBUpdateString(columnHolders))
+                    .append(onDuplicateKeyYashanDBUpdateString(columnHolders, null))
                     .toString();
-        }else {
+        } else {
 
             //这里是保护,如果其他错误的使用了update,需要更换为replace
             if (writeMode.trim().toLowerCase().startsWith("update")) {
@@ -152,17 +153,43 @@ public final class WriterUtil {
         return writeDataSqlTemplate;
     }
 
-    public static String onDuplicateKeyUpdateString(List<String> columnHolders){
+    public static String getWriteTemplate(List<String> columnHolders, List<String> valueHolders, String writeMode, DataBaseType dataBaseType, boolean forceUseUpdate, List<String> distributeKeys) {
+        boolean isWriteModeLegal = writeMode.trim().toLowerCase().startsWith("insert")
+                || writeMode.trim().toLowerCase().startsWith("replace")
+                || writeMode.trim().toLowerCase().startsWith("update");
+
+        if (!isWriteModeLegal) {
+            throw DataXException.asDataXException(DBUtilErrorCode.ILLEGAL_VALUE,
+                    String.format("您所配置的 writeMode:%s 错误. 因为DataX 目前仅支持replace,update 或 insert 方式. 请检查您的配置并作出修改.", writeMode));
+        }
+        String writeDataSqlTemplate;
+        if (dataBaseType == DataBaseType.YashanDB && writeMode.trim().toLowerCase().startsWith("update") && !Objects.isNull(distributeKeys) && distributeKeys.size() != 0) {
+            //e.g. INSERT INTO area VALUES('01','yangmeng','Shanghai') ON DUPLICATE KEY UPDATE DHQ = 'DUPLICATE2', area_name='area_name'
+            writeDataSqlTemplate = new StringBuilder()
+                    .append("INSERT INTO %s (").append(StringUtils.join(columnHolders, ","))
+                    .append(") VALUES(").append(StringUtils.join(valueHolders, ","))
+                    .append(")")
+                    .append(onDuplicateKeyYashanDBUpdateString(columnHolders, distributeKeys))
+                    .toString();
+        } else {
+            //这里是保护,如果其他错误的使用了distributeKey,需要更换为默认getWriteTemplate()
+            writeDataSqlTemplate = getWriteTemplate(columnHolders, valueHolders, writeMode, dataBaseType, forceUseUpdate);
+        }
+
+        return writeDataSqlTemplate;
+    }
+
+    public static String onDuplicateKeyUpdateString(List<String> columnHolders) {
         if (columnHolders == null || columnHolders.size() < 1) {
             return "";
         }
         StringBuilder sb = new StringBuilder();
         sb.append(" ON DUPLICATE KEY UPDATE ");
         boolean first = true;
-        for(String column:columnHolders){
-            if(!first){
+        for (String column : columnHolders) {
+            if (!first) {
                 sb.append(",");
-            }else{
+            } else {
                 first = false;
             }
             sb.append(column);
@@ -173,17 +200,34 @@ public final class WriterUtil {
 
         return sb.toString();
     }
-    public static String onDuplicateKeyYashanDBUpdateString(List<String> columnHolders){
+
+    public static String onDuplicateKeyYashanDBUpdateString(List<String> columnHolders, List<String> distributeKeys) {
         if (columnHolders == null || columnHolders.size() < 1) {
             return "";
         }
+        if (Objects.isNull(distributeKeys)) {
+            distributeKeys = new ArrayList<>();
+        }
+        distributeKeys = distributeKeys.stream().map(key -> {
+            if (!key.startsWith("\"")) {
+                key = "\"" + key;
+            }
+            if (!key.endsWith("\"")) {
+                key = key + "\"";
+            }
+            return key;
+        }).collect(Collectors.toList());
+        // TODO: if columnHolders.size()==distributeKeys.size(), should throw exception
         StringBuilder sb = new StringBuilder();
         sb.append(" ON DUPLICATE KEY UPDATE ");
         boolean first = true;
-        for(String column:columnHolders){
-            if(!first){
+        for (String column : columnHolders) {
+            if (distributeKeys.contains(column)) {
+                continue;
+            }
+            if (!first) {
                 sb.append(",");
-            }else{
+            } else {
                 first = false;
             }
             sb.append(column);
@@ -216,11 +260,11 @@ public final class WriterUtil {
         if (null != renderedPreSqls && !renderedPreSqls.isEmpty()) {
             LOG.info("Begin to preCheck preSqls:[{}].",
                     StringUtils.join(renderedPreSqls, ";"));
-            for(String sql : renderedPreSqls) {
-                try{
+            for (String sql : renderedPreSqls) {
+                try {
                     DBUtil.sqlValid(sql, type);
-                }catch(ParserException e) {
-                    throw RdbmsException.asPreSQLParserException(type,e,sql);
+                } catch (ParserException e) {
+                    throw RdbmsException.asPreSQLParserException(type, e, sql);
                 }
             }
         }
@@ -239,11 +283,11 @@ public final class WriterUtil {
 
             LOG.info("Begin to preCheck postSqls:[{}].",
                     StringUtils.join(renderedPostSqls, ";"));
-            for(String sql : renderedPostSqls) {
-                try{
+            for (String sql : renderedPostSqls) {
+                try {
                     DBUtil.sqlValid(sql, type);
-                }catch(ParserException e){
-                    throw RdbmsException.asPostSQLParserException(type,e,sql);
+                } catch (ParserException e) {
+                    throw RdbmsException.asPostSQLParserException(type, e, sql);
                 }
 
             }

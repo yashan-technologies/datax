@@ -27,6 +27,7 @@ public class YashanWriter extends Writer {
         public void init() {
             this.originalConfig = super.getPluginJobConf();
             String writeMode = this.originalConfig.getString(Key.WRITE_MODE, "insert");
+            this.originalConfig.set(Key.DISTRIBUTE_KEY, DistributeKey.getInstance().getDistributeKeys(this.originalConfig));
             String s = writeMode.trim().toLowerCase();
             if (!s.equals("update") && !s.equals("insert")) {
                 throw DataXException

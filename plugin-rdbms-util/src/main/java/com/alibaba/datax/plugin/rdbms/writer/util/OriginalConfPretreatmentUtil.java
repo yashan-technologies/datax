@@ -13,6 +13,7 @@ import org.slf4j.LoggerFactory;
 import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 public final class OriginalConfPretreatmentUtil {
     private static final Logger LOG = LoggerFactory
@@ -149,6 +150,19 @@ public final class OriginalConfPretreatmentUtil {
 
     public static void dealWriteMode(Configuration originalConfig, DataBaseType dataBaseType) {
         List<String> columns = originalConfig.getList(Key.COLUMN, String.class);
+        List<String> distributeKeys = originalConfig.getList(Key.DISTRIBUTE_KEY, String.class);
+
+        if (distributeKeys != null && distributeKeys.size() != 0) {
+            distributeKeys = distributeKeys.stream().map(key -> {
+                if (!key.startsWith("\"")) {
+                    key = "\"" + key;
+                }
+                if (!key.endsWith("\"")) {
+                    key = key + "\"";
+                }
+                return key;
+            }).collect(Collectors.toList());
+        }
 
         String jdbcUrl = originalConfig.getString(String.format("%s[0].%s",
                 Constant.CONN_MARK, Key.JDBC_URL, String.class));
@@ -167,7 +181,7 @@ public final class OriginalConfPretreatmentUtil {
             forceUseUpdate = true;
         }
 
-        String writeDataSqlTemplate = WriterUtil.getWriteTemplate(columns, valueHolders, writeMode,dataBaseType, forceUseUpdate);
+        String writeDataSqlTemplate = WriterUtil.getWriteTemplate(columns, valueHolders, writeMode,dataBaseType, forceUseUpdate, distributeKeys);
 
         LOG.info("Write data [\n{}\n], which jdbcUrl like:[{}]", writeDataSqlTemplate, jdbcUrl);
 

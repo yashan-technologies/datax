@@ -4,6 +4,7 @@
         "username": "",
         "password": "",
         "column": [],
+        "splitPk": "",
         "connection": [
             {
                 "table": [],

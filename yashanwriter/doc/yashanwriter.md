@@ -1,4 +1,4 @@
-# YashanWriter（单机LSC）插件文档
+# YashanWriter插件文档
 
 
 ---
@@ -6,7 +6,7 @@
 
 ## 1 快速介绍
 
-YashanWriter 插件实现了写入数据到 YashanDB 主库的目的表的功能。在底层实现上， YashanWriter 通过 JDBC 连接远程 YashanDB 数据库，并执行相应的 insert into ... 或者 ( replace into ...) 的 sql 语句将数据写入 YashanDB，内部会分批次提交入库。
+YashanWriter 插件是 YashanDB 数据库的通用型 Writer 插件，实现了写入数据到 YashanDB 单机部署、集群部署或分布式部署下主库的目的表的功能。在底层实现上， YashanWriter 通过 JDBC 连接远程 YashanDB 数据库，并执行相应的 insert into ... 或者 ( replace into ...) 的 sql 语句将数据写入 YashanDB，内部会分批次提交入库。
 
 YashanWriter 面向ETL开发工程师，他们使用 YashanWriter 从数仓导入数据到 YashanDB。同时 YashanWriter 亦可以作为数据迁移工具为DBA等用户提供服务。
 
@@ -65,6 +65,7 @@ YashanWriter 通过 DataX 框架获取 Reader 生成的协议数据，根据你�
                         "writeMode": "insert",
                         "username": "sys",
                         "password": "yasdb_123",
+                        "batchError": false,
                         "column": [
                             "id",
                             "name"
@@ -121,7 +122,7 @@ YashanWriter 通过 DataX 框架获取 Reader 生成的协议数据，根据你�
 
 * **table**
 
-    * 描述：目的表的表名称。支持写入一个或者多个表。当配置为多张表时，必须确保所有表结构保持一致。
+    * 描述：目的表的表名称，格式如[SYS.EXAMPLE]。支持写入一个或者多个表。当配置为多张表时，必须确保所有表结构保持一致。**请注意区分大小写**
 
                注意：table 和 jdbcUrl 必须包含在 connection 配置单元中
 
@@ -160,7 +161,7 @@ YashanWriter 通过 DataX 框架获取 Reader 生成的协议数据，根据你�
 
 * **writeMode**
 
-    * 描述：控制写入数据到目标表采用 `INSERT INTO` 或者 `ON DUPLICATE KEY UPDATE` 语句<br />
+    * 描述：控制写入数据到目标表采用 `INSERT INTO` 或者 `ON DUPLICATE KEY UPDATE` 语句。YashanDB分布式部署下的LSC表不支持update模式。<br />
 
     * 必选：是 <br />
 
@@ -176,12 +177,36 @@ YashanWriter 通过 DataX 框架获取 Reader 生成的协议数据，根据你�
 
     * 默认值：1024 <br />
 
+* **batchError**
+
+  * 描述：多会话并行插入模式。打开此模式后，在批量插入的过程中会忽略插入失败的数据，实现真正的批量insert。打开此开关后YashanDB分布式部署下的插入性能将有较大提升。但对于插入失败的数据，DataX将不会进行重试。<br />
+
+  * 必选：否 <br />
+
+  * 默认值：false <br />
+
 
 ### 3.3 类型转换
 
 类似 YashanReader ，目前 YashanWriter 支持大部分 YashanDB 类型，但也存在部分个别类型没有支持的情况，请注意检查你的类型。
 
 下面列出 YashanWriter 针对 YashanDB 类型转换列表:
+
+#### 3.3.1 YashanDB单机列存表LSC
+
+| DataX 内部类型 | YashanDB 单机 列存表LSC 数据类型                                                                                                                                                                                            |
+|------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Long       | TINYINT, SMALLINT, INTEGER, INT, PLS_INTEGER, BIGINT                                                                                                                                                               |
+| Double     | FLOAT, BINARY_FLOAT, REAL, DOUBLE, BINARY_DOUBLE, NUMBER, DECIMAL, NUMERIC                                                                                                                                         |
+| String     | CHAR(SIZE[CHAR\|BYTE]), CHARACTER(SIZE[CHAR\|BYTE]), VARCHAR(SIZE[CHAR\|BYTE]), CHARACTER VARYING(SIZE[CHAR\|BYTE]), VARCHAR2(SIZE[CHAR\|BYTE]), CLOB, INTERVAL YEAR TO MONTH, INTERVAL DAY TO SECOND, JSON, ROWID |
+| Date       | DATE, TIME, TIMESTAMP                                                                                                                                                                                              |
+| Boolean    | BOOLEAN                                                                                                                                                                                                            |
+| Bytes      | BLOB, RAW(SIZE)                                                                                                                                                                                                    |
+
+请注意：
+* `受数据库限制：JSON类型仅支持insert，不支持update`。
+
+#### 3.3.2 YashanDB分布式列存表LSC
 
 | DataX 内部类型 | YashanDB 单机 列存表LSC 数据类型                                                                                                                                                                                     |
 |------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -193,7 +218,20 @@ YashanWriter 通过 DataX 框架获取 Reader 生成的协议数据，根据你�
 | Bytes      | BLOB, RAW(SIZE)                                                                                                                                                                                             |
 
 请注意：
-* `JSON类型仅支持insert，不支持update`。
+* `受数据库限制：JSON类型仅支持insert，不支持update`。
+* `受数据库限制：分布式列存表LSC不支持主键和索引`。
+* `受数据库限制：分布式列存表LSC不支持数据更新`。
+
+#### 3.3.3 YashanDB分布式列存表TAC
+
+| DataX 内部类型 | YashanDB 单机 列存表LSC 数据类型                                                                                                                                                                                     |
+|------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Long       | TINYINT, SMALLINT, INTEGER, INT, PLS_INTEGER, BIGINT                                                                                                                                                        |
+| Double     | FLOAT, BINARY_FLOAT, REAL, DOUBLE, BINARY_DOUBLE, NUMBER, DECIMAL, NUMERIC                                                                                                                                  |
+| String     | CHAR(SIZE[CHAR\|BYTE]), CHARACTER(SIZE[CHAR\|BYTE]), VARCHAR(SIZE[CHAR\|BYTE]), CHARACTER VARYING(SIZE[CHAR\|BYTE]), VARCHAR2(SIZE[CHAR\|BYTE]), CLOB, INTERVAL YEAR TO MONTH, INTERVAL DAY TO SECOND, JSON |
+| Date       | DATE, TIME, TIMESTAMP                                                                                                                                                                                       |
+| Boolean    | BOOLEAN                                                                                                                                                                                                     |
+| Bytes      | BLOB, RAW(SIZE)                                                                                                                                                                                             |
 
 ## 4 性能报告
 

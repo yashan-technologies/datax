@@ -517,11 +517,12 @@ public final class DBUtil {
             statement = conn.createStatement();
             queryColumnSql = String.format("select * from %s where 1=2",
                     tableName);
+//            LOG.info("### getTableColumnsByConn:queryColumnSql::{}", queryColumnSql);
             rs = statement.executeQuery(queryColumnSql);
             ResultSetMetaData rsMetaData = rs.getMetaData();
             for (int i = 0, len = rsMetaData.getColumnCount(); i < len; i++) {
-                // for yashanwriter, case-sensitive
-                columns.add("\""+rsMetaData.getColumnName(i + 1)+"\"");
+                columns.add(rsMetaData.getColumnName(i + 1));
+//                LOG.info("### getTableColumnsByConn:Column Name::{}", rsMetaData.getColumnName(i + 1));
             }
 
         } catch (SQLException e) {
@@ -564,6 +565,7 @@ public final class DBUtil {
             String queryColumnSql = "select " + column + " from " + tableName
                     + " where 1=2";
 
+//            LOG.info("### Writer:getColumnMetaData:executeQuery::{}", queryColumnSql);
             rs = statement.executeQuery(queryColumnSql);
             ResultSetMetaData rsMetaData = rs.getMetaData();
             for (int i = 0, len = rsMetaData.getColumnCount(); i < len; i++) {

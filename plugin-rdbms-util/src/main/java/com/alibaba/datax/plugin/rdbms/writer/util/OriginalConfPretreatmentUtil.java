@@ -152,17 +152,17 @@ public final class OriginalConfPretreatmentUtil {
         List<String> columns = originalConfig.getList(Key.COLUMN, String.class);
         List<String> distributeKeys = originalConfig.getList(Key.DISTRIBUTE_KEY, String.class);
 
-        if (distributeKeys != null && distributeKeys.size() != 0) {
-            distributeKeys = distributeKeys.stream().map(key -> {
-                if (!key.startsWith("\"")) {
-                    key = "\"" + key;
-                }
-                if (!key.endsWith("\"")) {
-                    key = key + "\"";
-                }
-                return key;
-            }).collect(Collectors.toList());
-        }
+//        if (distributeKeys != null && distributeKeys.size() != 0) {
+//            distributeKeys = distributeKeys.stream().map(key -> {
+//                if (!key.startsWith("\"")) {
+//                    key = "\"" + key;
+//                }
+//                if (!key.endsWith("\"")) {
+//                    key = key + "\"";
+//                }
+//                return key;
+//            }).collect(Collectors.toList());
+//        }
 
         String jdbcUrl = originalConfig.getString(String.format("%s[0].%s",
                 Constant.CONN_MARK, Key.JDBC_URL, String.class));

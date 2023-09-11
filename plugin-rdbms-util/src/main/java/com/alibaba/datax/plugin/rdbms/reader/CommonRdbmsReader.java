@@ -427,6 +427,7 @@ public class CommonRdbmsReader {
                     throw (DataXException) e;
                 }
             }
+//            LOG.info("### Reader::DataType List:: {}", list);
             return record;
         }
     }

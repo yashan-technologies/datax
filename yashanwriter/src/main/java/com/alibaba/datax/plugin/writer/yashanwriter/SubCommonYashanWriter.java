@@ -248,7 +248,7 @@ public class SubCommonYashanWriter extends CommonRdbmsWriter {
                 preparedStatement = connection
                         .prepareStatement(this.writeRecordSql);
                 ((YasStatement) preparedStatement).setIsBatchError(batchError);
-                LOG.info("### Writer Sql:: {}", this.writeRecordSql);
+//                LOG.info("### Writer Sql:: {}", this.writeRecordSql);
                 for (Record record : buffer) {
                     preparedStatement = fillPreparedStatement(
                             preparedStatement, record);
@@ -309,13 +309,19 @@ public class SubCommonYashanWriter extends CommonRdbmsWriter {
                     bufferBytes += record.getMemorySize();
 
                     if (writeBuffer.size() >= batchSize || bufferBytes >= batchByteSize) {
+                        long start = System.currentTimeMillis();
                         doBatchInsert(connection, writeBuffer);
+                        long end = System.currentTimeMillis();
+                        LOG.info("### single batch execute spent {} ms, {} rows affected", end-start, writeBuffer.size());
                         writeBuffer.clear();
                         bufferBytes = 0;
                     }
                 }
                 if (!writeBuffer.isEmpty()) {
+                    long start = System.currentTimeMillis();
                     doBatchInsert(connection, writeBuffer);
+                    long end = System.currentTimeMillis();
+                    LOG.info("### single batch execute spent {} ms, {} rows affected", end-start, writeBuffer.size());
                     writeBuffer.clear();
                     bufferBytes = 0;
                 }

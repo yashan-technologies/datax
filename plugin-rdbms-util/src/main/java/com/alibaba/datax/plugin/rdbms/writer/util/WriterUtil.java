@@ -208,15 +208,16 @@ public final class WriterUtil {
         if (Objects.isNull(distributeKeys)) {
             distributeKeys = new ArrayList<>();
         }
-        distributeKeys = distributeKeys.stream().map(key -> {
-            if (!key.startsWith("\"")) {
-                key = "\"" + key;
-            }
-            if (!key.endsWith("\"")) {
-                key = key + "\"";
-            }
-            return key;
-        }).collect(Collectors.toList());
+        // 从数据库中查到什么就是什么，不要手动加引号
+//        distributeKeys = distributeKeys.stream().map(key -> {
+//            if (!key.startsWith("\"")) {
+//                key = "\"" + key;
+//            }
+//            if (!key.endsWith("\"")) {
+//                key = key + "\"";
+//            }
+//            return key;
+//        }).collect(Collectors.toList());
         // TODO: if columnHolders.size()==distributeKeys.size(), should throw exception
         StringBuilder sb = new StringBuilder();
         sb.append(" ON DUPLICATE KEY UPDATE ");

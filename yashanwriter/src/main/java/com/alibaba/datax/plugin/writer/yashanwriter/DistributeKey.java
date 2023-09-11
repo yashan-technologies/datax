@@ -6,6 +6,8 @@ import com.alibaba.datax.plugin.rdbms.reader.Key;
 import com.alibaba.datax.plugin.rdbms.util.DBUtil;
 import com.alibaba.datax.plugin.rdbms.util.DataBaseType;
 import com.alibaba.datax.plugin.rdbms.writer.Constant;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.sql.Connection;
 import java.sql.ResultSet;
@@ -20,8 +22,8 @@ import java.util.Map;
  * 单例存储分布键
  */
 public class DistributeKey {
+    private static final Logger LOG = LoggerFactory.getLogger(DistributeKey.class);
     private static Map<String, List<String>> keysMap; // <tableName, DKs>
-
     private static DistributeKey instance;
 
     private DistributeKey() {
@@ -68,6 +70,7 @@ public class DistributeKey {
             String sql = String.format("select column_name as dk from SYS.DBA_DIST_KEY_COLUMNS where owner = '%s' and name = '%s'", owner ,name);
             resultSet = stmt.executeQuery(sql);
             while (resultSet.next()) {
+                LOG.info("### Distribute Keys: " + resultSet.getString("dk"));
                 keys.add(resultSet.getString("dk"));
             }
             keysMap.put(table, keys);

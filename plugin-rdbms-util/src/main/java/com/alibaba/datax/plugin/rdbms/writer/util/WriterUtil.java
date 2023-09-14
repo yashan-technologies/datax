@@ -226,6 +226,11 @@ public final class WriterUtil {
             if (distributeKeys.contains(column)) {
                 continue;
             }
+            if(column.startsWith("\"") && column.endsWith("\"")) {
+                if (distributeKeys.contains(column.substring(1, column.length() - 1))) {
+                    continue;
+                }
+            }
             if (!first) {
                 sb.append(",");
             } else {

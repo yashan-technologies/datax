@@ -75,7 +75,7 @@ public class DistributeKey {
             }
             keysMap.put(table, keys);
         } catch (SQLException e) {
-            throw new RuntimeException(e);
+            LOG.warn("### Query distribute key failed, err msg:: {}", e.getMessage());
         }finally {
             DBUtil.closeDBResources(resultSet, stmt, conn);
         }

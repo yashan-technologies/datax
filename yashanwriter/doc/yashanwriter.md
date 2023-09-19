@@ -24,7 +24,7 @@ YashanWriter 通过 DataX 框架获取 Reader 生成的协议数据，根据你�
 
 <br />
 
-    注意：目的表所在数据库必须是主库才能写入数据；整个任务至少需要具备 insert 的权限，是否需要其他权限，取决于你任务配置中在 preSql 和 postSql 中指定的语句。
+    注意：目的表所在数据库必须是主库才能写入数据；整个任务至少需要具备 insert 的权限和对 SYS.DBA_DIST_KEY_COLUMNS 视图的查询权限，是否需要其他权限，取决于你任务配置中在 preSql 和 postSql 中指定的语句。
 
 
 ## 3 功能说明

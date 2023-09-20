@@ -218,6 +218,9 @@ public final class DBUtil {
     public static boolean checkInsertPrivilege(DataBaseType dataBaseType, String jdbcURL, String userName, String password, List<String> tableList) {
         Connection connection = connect(dataBaseType, jdbcURL, userName, password);
         String insertTemplate = "insert into %s(select * from %s where 1 = 2)";
+        if(dataBaseType==DataBaseType.YashanDB) {
+            insertTemplate = "insert into %s(select * from %s limit 0)";
+        }
 
         boolean hasInsertPrivilege = true;
         Statement insertStmt = null;
@@ -517,6 +520,10 @@ public final class DBUtil {
             statement = conn.createStatement();
             queryColumnSql = String.format("select * from %s where 1=2",
                     tableName);
+            if(dataBaseType==DataBaseType.YashanDB) {
+                queryColumnSql = String.format("select * from %s limit 0",
+                        tableName);
+            }
 //            LOG.info("### getTableColumnsByConn:queryColumnSql::{}", queryColumnSql);
             rs = statement.executeQuery(queryColumnSql);
             ResultSetMetaData rsMetaData = rs.getMetaData();
@@ -562,8 +569,13 @@ public final class DBUtil {
                 new ArrayList<String>());
         try {
             statement = conn.createStatement();
+            String whereClause = " where 1=2";
+            if (conn.getMetaData().getURL().startsWith("jdbc:yasdb")) {
+                whereClause = " limit 0";
+            }
+
             String queryColumnSql = "select " + column + " from " + tableName
-                    + " where 1=2";
+                    + whereClause;
 
 //            LOG.info("### Writer:getColumnMetaData:executeQuery::{}", queryColumnSql);
             rs = statement.executeQuery(queryColumnSql);
@@ -710,7 +722,7 @@ public final class DBUtil {
             case Oracle:
                 sessionConfig = config.getList(Key.SESSION,
                         new ArrayList<String>(), String.class);
-                DBUtil.doDealWithSessionConfig(conn, sessionConfig, message);
+                DBUtil.doDealWithSessionConfig(conn, sessionConfig, message); // todo yashan待支持session
                 break;
             case DRDS:
                 // 用于关闭 drds 的分布式事务开关

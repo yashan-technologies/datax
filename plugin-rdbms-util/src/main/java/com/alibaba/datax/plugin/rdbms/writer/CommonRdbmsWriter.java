@@ -354,7 +354,6 @@ public class CommonRdbmsWriter {
                 connection.setAutoCommit(false);
                 preparedStatement = connection
                         .prepareStatement(this.writeRecordSql);
-                LOG.info("### Writer Sql:: {}", this.writeRecordSql);
                 for (Record record : buffer) {
                     preparedStatement = fillPreparedStatement(
                             preparedStatement, record);

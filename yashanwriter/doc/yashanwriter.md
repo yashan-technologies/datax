@@ -219,8 +219,6 @@ YashanWriter 通过 DataX 框架获取 Reader 生成的协议数据，根据你�
 
 请注意：
 * `受数据库限制：JSON类型仅支持insert，不支持update`。
-* `受数据库限制：分布式列存表LSC不支持主键和索引`。
-* `受数据库限制：分布式列存表LSC不支持数据更新`。
 
 #### 3.3.3 YashanDB分布式列存表TAC
 

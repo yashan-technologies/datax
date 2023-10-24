@@ -9,10 +9,7 @@ import com.alibaba.datax.plugin.rdbms.writer.Constant;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
+import java.sql.*;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -60,15 +57,25 @@ public class DistributeKey {
         if(!table.contains(".")) {
             throw new DataXException("配置文件中writer插件的表名格式不规范，请按照[SCHEMA.TABLE]的格式修改，请注意大小写。");
         }
+        if(! isDistributeDB(conn)) {
+            LOG.info("Single Edition detected, passed ");
+            keysMap.put(table, new ArrayList<>());
+            return;
+        }
         String owner = table.split("\\.")[0];
         String name = table.split("\\.")[1];
-        Statement stmt = null;
+        String sql;
+        PreparedStatement stmt = null;
         ResultSet resultSet = null;
         List<String> keys = new ArrayList<>();
+        if(usePartitionView(conn)) {
+            sql = String.format("select column_name as dk from SYS.DBA_PART_KEY_COLUMNS where object_type = 'TABLE' and owner = '%s' and name = '%s'", owner ,name);
+        }else {
+            sql = String.format("select column_name as dk from SYS.DBA_DIST_KEY_COLUMNS where owner = '%s' and name = '%s'", owner ,name);
+        }
         try {
-            stmt = conn.createStatement();
-            String sql = String.format("select column_name as dk from SYS.DBA_DIST_KEY_COLUMNS where owner = '%s' and name = '%s'", owner ,name);
-            resultSet = stmt.executeQuery(sql);
+            stmt = conn.prepareStatement(sql);
+            resultSet = stmt.executeQuery();
             while (resultSet.next()) {
                 LOG.info("### Distribute Keys: " + resultSet.getString("dk"));
                 keys.add(resultSet.getString("dk"));
@@ -79,5 +86,39 @@ public class DistributeKey {
         }finally {
             DBUtil.closeDBResources(resultSet, stmt, conn);
         }
+    }
+
+    private static boolean isDistributeDB(Connection conn) {
+        boolean isDp = true;
+        String sql = "select * from V$NODE limit 1";
+        PreparedStatement stmt = null;
+        ResultSet rs = null;
+        try {
+            stmt = conn.prepareStatement(sql, ResultSet.TYPE_SCROLL_INSENSITIVE, ResultSet.CONCUR_READ_ONLY);
+            rs = stmt.executeQuery();
+            isDp = rs.last();
+        } catch (SQLException e) {
+            e.printStackTrace();
+        } finally {
+            DBUtil.closeDBResources(rs, stmt, null);
+        }
+        return isDp;
+    }
+    private static boolean usePartitionView(Connection conn) {
+        boolean result = true;
+        String sql = "SELECT count(*) FROM sys.route$ WHERE group#=3";
+        PreparedStatement stmt = null;
+        ResultSet rs = null;
+        try {
+            stmt = conn.prepareStatement(sql);
+            rs = stmt.executeQuery();
+            rs.next();
+            result =rs.getInt(1)>1;
+        } catch (SQLException e) {
+            e.printStackTrace();
+        } finally {
+            DBUtil.closeDBResources(rs, stmt, null);
+        }
+        return result;
     }
 }

@@ -58,7 +58,7 @@
             <groupId>com.yashandb.jdbc</groupId>
             <artifactId>yashandb-jdbc</artifactId>
             <!-- latest yashandb driver, add locally -->
-            <version>1.5.x</version>
+            <version>1.5-SNAPSHOT</version>
             <scope>compile</scope>
         </dependency>
     </dependencies>

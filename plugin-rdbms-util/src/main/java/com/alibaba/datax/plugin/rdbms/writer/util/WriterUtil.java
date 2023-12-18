@@ -130,14 +130,6 @@ public final class WriterUtil {
                     .append(")")
                     .append(onDuplicateKeyUpdateString(columnHolders))
                     .toString();
-        } else if (dataBaseType == DataBaseType.YashanDB && writeMode.trim().toLowerCase().startsWith("update")) {
-            //INSERT INTO area VALUES('01','yangmeng','Shanghai') ON DUPLICATE KEY UPDATE DHQ = 'DUPLICATE2', area_name='area_name'
-            writeDataSqlTemplate = new StringBuilder()
-                    .append("INSERT INTO %s (").append(StringUtils.join(columnHolders, ","))
-                    .append(") VALUES(").append(StringUtils.join(valueHolders, ","))
-                    .append(")")
-                    .append(onDuplicateKeyYashanDBUpdateString(columnHolders, null))
-                    .toString();
         } else {
 
             //这里是保护,如果其他错误的使用了update,需要更换为replace
@@ -153,7 +145,43 @@ public final class WriterUtil {
         return writeDataSqlTemplate;
     }
 
+    private static String getYashanDBWriteTemplate(List<String> columnHolders, List<String> valueHolders, String writeMode, List<String> distributeKeys) {
+        String writeDataSqlTemplate;
+        if (writeMode.trim().toLowerCase().startsWith("update")) {
+            writeDataSqlTemplate = new StringBuilder()
+                    .append("INSERT INTO %s (").append(StringUtils.join(columnHolders, ","))
+                    .append(") VALUES(").append(StringUtils.join(valueHolders, ","))
+                    .append(")")
+                    .append(onDuplicateKeyYashanDBUpdateString(columnHolders, distributeKeys))
+                    .toString();
+        } else if (writeMode.trim().toLowerCase().startsWith("insert")) {
+            writeDataSqlTemplate = new StringBuilder().append(writeMode)
+                    .append(" INTO %s (").append(StringUtils.join(columnHolders, ","))
+                    .append(") VALUES(").append(StringUtils.join(valueHolders, ","))
+                    .append(")").toString();
+        } else if (writeMode.trim().toLowerCase().startsWith("bulkinsert")) {
+            writeDataSqlTemplate = new StringBuilder()
+                    .append("INSERT /* +bulkload */ INTO %s (").append(StringUtils.join(columnHolders, ","))
+                    .append(") VALUES(").append(StringUtils.join(valueHolders, ","))
+                    .append(")").toString();
+        } else if (writeMode.trim().toLowerCase().startsWith("bulkupsert")) {
+            writeDataSqlTemplate = new StringBuilder()
+                    .append("INSERT /* +bulkload deduplicate */ INTO %s (").append(StringUtils.join(columnHolders, ","))
+                    .append(") VALUES(").append(StringUtils.join(valueHolders, ","))
+                    .append(")").toString();
+        } else {
+            throw DataXException.asDataXException(DBUtilErrorCode.ILLEGAL_VALUE,
+                    String.format("您所配置的 writeMode:%s 错误. 因为 YashanWriter 目前仅支持 replace, update, bulkinsert 或 bulkupsert 四种方式. 请检查您的配置并作出修改.", writeMode));
+        }
+        return writeDataSqlTemplate;
+    }
+
     public static String getWriteTemplate(List<String> columnHolders, List<String> valueHolders, String writeMode, DataBaseType dataBaseType, boolean forceUseUpdate, List<String> distributeKeys) {
+
+        if (dataBaseType == DataBaseType.YashanDB) {
+            return getYashanDBWriteTemplate(columnHolders, valueHolders, writeMode, distributeKeys);
+        }
+
         boolean isWriteModeLegal = writeMode.trim().toLowerCase().startsWith("insert")
                 || writeMode.trim().toLowerCase().startsWith("replace")
                 || writeMode.trim().toLowerCase().startsWith("update");
@@ -161,22 +189,9 @@ public final class WriterUtil {
         if (!isWriteModeLegal) {
             throw DataXException.asDataXException(DBUtilErrorCode.ILLEGAL_VALUE,
                     String.format("您所配置的 writeMode:%s 错误. 因为DataX 目前仅支持replace,update 或 insert 方式. 请检查您的配置并作出修改.", writeMode));
-        }
-        String writeDataSqlTemplate;
-        if (dataBaseType == DataBaseType.YashanDB && writeMode.trim().toLowerCase().startsWith("update") && !Objects.isNull(distributeKeys) && distributeKeys.size() != 0) {
-            //e.g. INSERT INTO area VALUES('01','yangmeng','Shanghai') ON DUPLICATE KEY UPDATE DHQ = 'DUPLICATE2', area_name='area_name'
-            writeDataSqlTemplate = new StringBuilder()
-                    .append("INSERT INTO %s (").append(StringUtils.join(columnHolders, ","))
-                    .append(") VALUES(").append(StringUtils.join(valueHolders, ","))
-                    .append(")")
-                    .append(onDuplicateKeyYashanDBUpdateString(columnHolders, distributeKeys))
-                    .toString();
         } else {
-            //这里是保护,如果其他错误的使用了distributeKey,需要更换为默认getWriteTemplate()
-            writeDataSqlTemplate = getWriteTemplate(columnHolders, valueHolders, writeMode, dataBaseType, forceUseUpdate);
+            return getWriteTemplate(columnHolders, valueHolders, writeMode, dataBaseType, forceUseUpdate);
         }
-
-        return writeDataSqlTemplate;
     }
 
     public static String onDuplicateKeyUpdateString(List<String> columnHolders) {
@@ -208,16 +223,6 @@ public final class WriterUtil {
         if (Objects.isNull(distributeKeys)) {
             distributeKeys = new ArrayList<>();
         }
-        // 从数据库中查到什么就是什么，不要手动加引号
-//        distributeKeys = distributeKeys.stream().map(key -> {
-//            if (!key.startsWith("\"")) {
-//                key = "\"" + key;
-//            }
-//            if (!key.endsWith("\"")) {
-//                key = key + "\"";
-//            }
-//            return key;
-//        }).collect(Collectors.toList());
         // TODO: if columnHolders.size()==distributeKeys.size(), should throw exception
         StringBuilder sb = new StringBuilder();
         sb.append(" ON DUPLICATE KEY UPDATE ");
@@ -226,7 +231,7 @@ public final class WriterUtil {
             if (distributeKeys.contains(column)) {
                 continue;
             }
-            if(column.startsWith("\"") && column.endsWith("\"")) {
+            if (column.startsWith("\"") && column.endsWith("\"")) {
                 if (distributeKeys.contains(column.substring(1, column.length() - 1))) {
                     continue;
                 }

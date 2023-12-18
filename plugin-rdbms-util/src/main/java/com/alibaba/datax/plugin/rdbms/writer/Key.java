@@ -38,7 +38,5 @@ public final class Key {
 
     public final static String DRYRUN = "dryRun";
 
-    public final static String BATCH_ERROR = "batchError";
-
     public final static String DISTRIBUTE_KEY = "distributeKey";
 }

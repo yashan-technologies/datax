@@ -40,9 +40,9 @@ public class YashanReader extends Reader {
         }
 
         @Override
-        public void preCheck(){
+        public void preCheck() {
             init();
-            this.commonRdbmsReaderJob.preCheck(this.originalConfig,DATABASE_TYPE);
+            this.commonRdbmsReaderJob.preCheck(this.originalConfig, DATABASE_TYPE);
         }
 
         @Override
@@ -80,8 +80,8 @@ public class YashanReader extends Reader {
             String hint = originalConfig.getString(Key.HINT);
             if (StringUtils.isNotBlank(hint)) {
                 boolean isTableMode = originalConfig.getBool(com.alibaba.datax.plugin.rdbms.reader.Constant.IS_TABLE_MODE).booleanValue();
-                if(!isTableMode){
-                    throw DataXException.asDataXException(YashanReaderErrorCode.HINT_ERROR, "当且仅当非 querySql 模式读取 oracle 时才能配置 HINT.");
+                if (!isTableMode) {
+                    throw DataXException.asDataXException(YashanReaderErrorCode.HINT_ERROR, "当且仅当非 querySql 模式读取 YashanDB 时才能配置 HINT.");
                 }
                 HintUtil.initHintConf(DATABASE_TYPE, originalConfig);
             }
@@ -97,7 +97,7 @@ public class YashanReader extends Reader {
         public void init() {
             this.readerSliceConfig = super.getPluginJobConf();
             this.commonRdbmsReaderTask = new SubCommonYashanReader.Task(
-                    DATABASE_TYPE ,super.getTaskGroupId(), super.getTaskId());
+                    DATABASE_TYPE, super.getTaskGroupId(), super.getTaskId());
             this.commonRdbmsReaderTask.init(this.readerSliceConfig);
         }
 

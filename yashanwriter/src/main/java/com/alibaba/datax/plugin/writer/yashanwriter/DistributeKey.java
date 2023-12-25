@@ -36,10 +36,10 @@ public class DistributeKey {
 
     public List<String> getDistributeKeys(Configuration configuration) {
         String table = configuration.getList(String.format("%s[0].%s",
-                Constant.CONN_MARK, Key.TABLE, String.class), String.class).get(0);
+                Constant.CONN_MARK, Key.TABLE), String.class).get(0);
 
         String jdbcUrl = configuration.getString(String.format("%s[0].%s",
-                Constant.CONN_MARK, Key.JDBC_URL, String.class));
+                Constant.CONN_MARK, Key.JDBC_URL));
         String username = configuration.getString(Key.USERNAME);
         String password = configuration.getString(Key.PASSWORD);
         return getDistributeKeys(jdbcUrl, username, password, table);
@@ -98,7 +98,7 @@ public class DistributeKey {
             rs = stmt.executeQuery(sql);
             isDp = rs.last();
         } catch (SQLException e) {
-            e.printStackTrace();
+            throw DataXException.asDataXException(YashanWriterErrorCode.DETECT_DEPLOY_ARCH_FAILED, e);
         } finally {
             DBUtil.closeDBResources(rs, stmt, null);
         }
@@ -116,7 +116,7 @@ public class DistributeKey {
             rs.next();
             result = rs.getInt(1) > 1;
         } catch (SQLException e) {
-            e.printStackTrace();
+            throw DataXException.asDataXException(YashanWriterErrorCode.DETECT_DEPLOY_ARCH_FAILED, e);
         } finally {
             DBUtil.closeDBResources(rs, stmt, null);
         }

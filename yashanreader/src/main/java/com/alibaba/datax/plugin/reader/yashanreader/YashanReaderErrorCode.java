@@ -2,9 +2,9 @@ package com.alibaba.datax.plugin.reader.yashanreader;
 
 import com.alibaba.datax.common.spi.ErrorCode;
 
-public enum YashanReaderErrorCode implements ErrorCode  {
+public enum YashanReaderErrorCode implements ErrorCode {
 
-    HINT_ERROR("Oraclereader-00", "您的 Hint 配置出错."),
+    HINT_ERROR("Yashanreader-00", "您的 Hint 配置出错."),
     ;
     private final String code;
     private final String description;

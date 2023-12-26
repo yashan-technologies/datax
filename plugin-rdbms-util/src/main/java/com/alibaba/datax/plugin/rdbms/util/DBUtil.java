@@ -718,9 +718,10 @@ public final class DBUtil {
         List<String> sessionConfig = null;
         switch (databaseType) {
             case Oracle:
+            case YashanDB:
                 sessionConfig = config.getList(Key.SESSION,
                         new ArrayList<String>(), String.class);
-                DBUtil.doDealWithSessionConfig(conn, sessionConfig, message); // todo yashan待支持session
+                DBUtil.doDealWithSessionConfig(conn, sessionConfig, message);
                 break;
             case DRDS:
                 // 用于关闭 drds 的分布式事务开关
@@ -800,7 +801,7 @@ public final class DBUtil {
                     DBUtilErrorCode.RS_ASYNC_ERROR, "异步获取ResultSet失败", e);
         }
     }
-    
+
     public static void loadDriverClass(String pluginType, String pluginName) {
         try {
             String pluginJsonPath = StringUtils.join(

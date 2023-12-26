@@ -529,7 +529,6 @@ public final class DBUtil {
             ResultSetMetaData rsMetaData = rs.getMetaData();
             for (int i = 0, len = rsMetaData.getColumnCount(); i < len; i++) {
                 columns.add(rsMetaData.getColumnName(i + 1));
-//                LOG.info("### getTableColumnsByConn:Column Name::{}", rsMetaData.getColumnName(i + 1));
             }
 
         } catch (SQLException e) {
@@ -577,7 +576,6 @@ public final class DBUtil {
             String queryColumnSql = "select " + column + " from " + tableName
                     + whereClause;
 
-//            LOG.info("### Writer:getColumnMetaData:executeQuery::{}", queryColumnSql);
             rs = statement.executeQuery(queryColumnSql);
             ResultSetMetaData rsMetaData = rs.getMetaData();
             for (int i = 0, len = rsMetaData.getColumnCount(); i < len; i++) {

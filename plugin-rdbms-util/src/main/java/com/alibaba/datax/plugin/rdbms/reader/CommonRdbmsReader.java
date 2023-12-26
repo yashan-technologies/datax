@@ -308,11 +308,11 @@ public class CommonRdbmsReader {
         protected Record buildRecord(RecordSender recordSender, ResultSet rs, ResultSetMetaData metaData, int columnNumber, String mandatoryEncoding,
                                      TaskPluginCollector taskPluginCollector) {
             Record record = recordSender.createRecord();
-            List<Integer> list = new ArrayList<>(); // just debug
+            HashSet<Integer> set = new HashSet<>(); // just debug
             try {
                 for (int i = 1; i <= columnNumber; i++) {
                     int columnType = metaData.getColumnType(i);
-                    list.add(columnType);
+                    set.add(columnType);
                     switch (columnType) {
                         case Types.CHAR:
                         case Types.NCHAR:
@@ -408,14 +408,14 @@ public class CommonRdbmsReader {
                                     .asDataXException(
                                             DBUtilErrorCode.UNSUPPORTED_TYPE,
                                             String.format(
-                                                    "您的配置文件中的列配置信息有误. 因为DataX 不支持数据库读取这种字段类型. 字段名:[%s], 字段类型:[%s], 字段Java类型:[%s]. 请尝试使用数据库函数将其转换datax支持的类型 或者不同步该字段 .",
+                                                    "您的配置文件中的列配置信息有误. 因为DataX 不支持数据库读取这种字段类型. 字段名:[%s], 字段名称:[%s], 字段Java类型:[%s]. 请尝试使用数据库函数将其转换datax支持的类型 或者不同步该字段 .",
                                                     metaData.getColumnName(i),
                                                     metaData.getColumnType(i),
                                                     metaData.getColumnClassName(i)));
                     }
                 }
             } catch (Exception e) {
-                LOG.info("### catch dirty record # Reader::DataType List:: {}", list);
+                LOG.info("### catch dirty record # Reader::DataType Set:: {}", set);
                 if (IS_DEBUG) {
                     LOG.debug("read data " + record.toString()
                             + " occur exception:", e);

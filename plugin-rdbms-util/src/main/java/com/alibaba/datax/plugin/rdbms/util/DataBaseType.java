@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
  */
 public enum DataBaseType {
     YashanDB("yasdb", "com.yashandb.jdbc.Driver"),
-    MySql("mysql", "com.mysql.cj.jdbc.Driver"),
+    MySql("mysql", "com.mysql.jdbc.Driver"),
     Tddl("mysql", "com.mysql.jdbc.Driver"),
     DRDS("drds", "com.mysql.jdbc.Driver"),
     Oracle("oracle", "oracle.jdbc.OracleDriver"),
@@ -85,15 +85,6 @@ public enum DataBaseType {
         String suffix = null;
         switch (this) {
             case MySql:
-
-                //No suitable driver found for ["jdbc:mysql://192.168.3.216:3306/CHECK"]?yearIsDateType=false&zeroDateTimeBehavior=convertToNull&rewriteBatchedStatements=true&tinyInt1isBit=false
-                if (jdbc.contains("[\"")){
-                    jdbc = jdbc.replaceAll("\\[\"", "");
-                }
-                if (jdbc.contains("\"]")){
-                    jdbc = jdbc.replaceAll("\"]", "");
-                }
-
                 suffix = "yearIsDateType=false&zeroDateTimeBehavior=convertToNull&rewriteBatchedStatements=true&tinyInt1isBit=false";
                 if (jdbc.contains("?")) {
                     result = jdbc + "&" + suffix;

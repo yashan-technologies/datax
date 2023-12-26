@@ -71,9 +71,6 @@
                     <source>${jdk-version}</source>
                     <target>${jdk-version}</target>
                     <encoding>${project-sourceEncoding}</encoding>
-                    <excludes>
-                        <exclude>**/com/alibaba/datax/plugin/writer/yashanwriter/Main.java</exclude>
-                    </excludes>
                 </configuration>
             </plugin>
             <!-- assembly plugin -->

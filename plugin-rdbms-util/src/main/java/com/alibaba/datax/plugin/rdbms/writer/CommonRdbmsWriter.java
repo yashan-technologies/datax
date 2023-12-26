@@ -71,20 +71,16 @@ public class CommonRdbmsWriter {
                 Configuration connConf = Configuration.from(connections.get(i).toString());
                 String jdbcUrl = connConf.getString(Key.JDBC_URL);
                 List<String> expandedTables = connConf.getList(Key.TABLE, String.class);
-                boolean hasInsertPri = DBUtil.checkInsertPrivilege(dataBaseType, jdbcUrl, username, password,
-                        expandedTables);
+                boolean hasInsertPri = DBUtil.checkInsertPrivilege(dataBaseType, jdbcUrl, username, password, expandedTables);
 
                 if (!hasInsertPri) {
-                    throw RdbmsException.asInsertPriException(dataBaseType, originalConfig.getString(Key.USERNAME),
-                            jdbcUrl);
+                    throw RdbmsException.asInsertPriException(dataBaseType, originalConfig.getString(Key.USERNAME), jdbcUrl);
                 }
 
                 if (DBUtil.needCheckDeletePrivilege(originalConfig)) {
-                    boolean hasDeletePri = DBUtil.checkDeletePrivilege(dataBaseType, jdbcUrl, username, password,
-                            expandedTables);
+                    boolean hasDeletePri = DBUtil.checkDeletePrivilege(dataBaseType, jdbcUrl, username, password, expandedTables);
                     if (!hasDeletePri) {
-                        throw RdbmsException.asDeletePriException(dataBaseType,
-                                originalConfig.getString(Key.USERNAME), jdbcUrl);
+                        throw RdbmsException.asDeletePriException(dataBaseType, originalConfig.getString(Key.USERNAME), jdbcUrl);
                     }
                 }
             }
@@ -268,8 +264,7 @@ public class CommonRdbmsWriter {
             DBUtil.closeDBResources(null, null, connection);
         }
 
-        public void startWriteWithConnection(RecordReceiver recordReceiver, TaskPluginCollector taskPluginCollector,
-                                             Connection connection) {
+        public void startWriteWithConnection(RecordReceiver recordReceiver, TaskPluginCollector taskPluginCollector, Connection connection) {
             this.taskPluginCollector = taskPluginCollector;
 
             // 用于写入数据的时候的类型根据目的表字段类型转换
@@ -420,17 +415,14 @@ public class CommonRdbmsWriter {
                 int columnSqltype = this.resultSetMetaData.getMiddle().get(i);
 //                LOG.info("### Writer: columnSqlType:{}", columnSqltype);
                 String typeName = this.resultSetMetaData.getRight().get(i);
-                preparedStatement = fillPreparedStatementColumnType(preparedStatement, i, columnSqltype, typeName,
-                        record.getColumn(i));
+                preparedStatement = fillPreparedStatementColumnType(preparedStatement, i, columnSqltype, typeName, record.getColumn(i));
             }
 
             return preparedStatement;
         }
 
-        protected PreparedStatement fillPreparedStatementColumnType(PreparedStatement preparedStatement,
-                                                                    int columnIndex,
-                                                                    int columnSqltype, String typeName,
-                                                                    Column column) throws SQLException {
+        protected PreparedStatement fillPreparedStatementColumnType(PreparedStatement preparedStatement, int columnIndex,
+                                                                    int columnSqltype, String typeName, Column column) throws SQLException {
             java.util.Date utilDate;
             switch (columnSqltype) {
                 case Types.CHAR:
@@ -446,9 +438,6 @@ public class CommonRdbmsWriter {
                 case YasTypes.DS_INTERVAL:
                     preparedStatement.setString(columnIndex + 1, column
                             .asString());
-                    if (dataBaseType == DataBaseType.YashanDB && writeMode.trim().equalsIgnoreCase("update"))
-                        preparedStatement.setString(columnIndex + 1 + columnNumber, column
-                                .asString());
                     break;
 
                 case Types.SMALLINT:
@@ -462,12 +451,8 @@ public class CommonRdbmsWriter {
                     String strValue = column.asString();
                     if (emptyAsNull && "".equals(strValue)) {
                         preparedStatement.setString(columnIndex + 1, null);
-                        if (dataBaseType == DataBaseType.YashanDB && writeMode.trim().equalsIgnoreCase("update"))
-                            preparedStatement.setString(columnIndex + 1 + columnNumber, null);
                     } else {
                         preparedStatement.setString(columnIndex + 1, strValue);
-                        if (dataBaseType == DataBaseType.YashanDB && writeMode.trim().equalsIgnoreCase("update"))
-                            preparedStatement.setString(columnIndex + 1 + columnNumber, strValue);
                     }
                     break;
 
@@ -476,12 +461,8 @@ public class CommonRdbmsWriter {
                     Long longValue = column.asLong();
                     if (null == longValue) {
                         preparedStatement.setString(columnIndex + 1, null);
-                        if (dataBaseType == DataBaseType.YashanDB && writeMode.trim().equalsIgnoreCase("update"))
-                            preparedStatement.setString(columnIndex + 1 + columnNumber, null);
                     } else {
                         preparedStatement.setString(columnIndex + 1, longValue.toString());
-                        if (dataBaseType == DataBaseType.YashanDB && writeMode.trim().equalsIgnoreCase("update"))
-                            preparedStatement.setString(columnIndex + 1 + columnNumber, longValue.toString());
                     }
                     break;
 
@@ -494,13 +475,8 @@ public class CommonRdbmsWriter {
                     if (typeName.equalsIgnoreCase("year")) {
                         if (column.asBigInteger() == null) {
                             preparedStatement.setString(columnIndex + 1, null);
-                            if (dataBaseType == DataBaseType.YashanDB && writeMode.trim().equalsIgnoreCase("update"))
-                                preparedStatement.setString(columnIndex + 1 + columnNumber, null);
                         } else {
                             preparedStatement.setInt(columnIndex + 1, column.asBigInteger().intValue());
-                            if (dataBaseType == DataBaseType.YashanDB && writeMode.trim().equalsIgnoreCase("update"))
-                                preparedStatement.setInt(columnIndex + 1 + columnNumber,
-                                        column.asBigInteger().intValue());
                         }
                     } else {
                         java.sql.Date sqlDate = null;
@@ -515,8 +491,6 @@ public class CommonRdbmsWriter {
                             sqlDate = new java.sql.Date(utilDate.getTime());
                         }
                         preparedStatement.setDate(columnIndex + 1, sqlDate);
-                        if (dataBaseType == DataBaseType.YashanDB && writeMode.trim().equalsIgnoreCase("update"))
-                            preparedStatement.setDate(columnIndex + 1 + columnNumber, sqlDate);
                     }
                     break;
 
@@ -533,8 +507,6 @@ public class CommonRdbmsWriter {
                         sqlTime = new java.sql.Time(utilDate.getTime());
                     }
                     preparedStatement.setTime(columnIndex + 1, sqlTime);
-                    if (dataBaseType == DataBaseType.YashanDB && writeMode.trim().equalsIgnoreCase("update"))
-                        preparedStatement.setTime(columnIndex + 1 + columnNumber, sqlTime);
                     break;
 
                 case Types.TIMESTAMP:
@@ -551,8 +523,6 @@ public class CommonRdbmsWriter {
                                 utilDate.getTime());
                     }
                     preparedStatement.setTimestamp(columnIndex + 1, sqlTimestamp);
-                    if (dataBaseType == DataBaseType.YashanDB && writeMode.trim().equalsIgnoreCase("update"))
-                        preparedStatement.setTimestamp(columnIndex + 1 + columnNumber, sqlTimestamp);
                     break;
 
                 case Types.BINARY:
@@ -561,15 +531,10 @@ public class CommonRdbmsWriter {
                 case Types.LONGVARBINARY:
                     preparedStatement.setBytes(columnIndex + 1, column
                             .asBytes());
-                    if (dataBaseType == DataBaseType.YashanDB && writeMode.trim().equalsIgnoreCase("update"))
-                        preparedStatement.setBytes(columnIndex + 1 + columnNumber, column
-                                .asBytes());
                     break;
 
                 case Types.BOOLEAN:
                     preparedStatement.setBoolean(columnIndex + 1, column.asBoolean());
-                    if (dataBaseType == DataBaseType.YashanDB && writeMode.trim().equalsIgnoreCase("update"))
-                        preparedStatement.setBoolean(columnIndex + 1 + columnNumber, column.asBoolean());
                     break;
 
                 // warn: bit(1) -> Types.BIT 可使用setBoolean
@@ -577,12 +542,8 @@ public class CommonRdbmsWriter {
                 case Types.BIT:
                     if (this.dataBaseType == DataBaseType.MySql) {
                         preparedStatement.setBoolean(columnIndex + 1, column.asBoolean());
-                        if (dataBaseType==DataBaseType.YashanDB)
-                         preparedStatement.setBoolean(columnIndex + 1+columnNumber, column.asBoolean());
                     } else {
                         preparedStatement.setString(columnIndex + 1, column.asString());
-                        if (dataBaseType==DataBaseType.YashanDB)
-                            preparedStatement.setString(columnIndex + 1+columnNumber, column.asString());
                     }
                     break;
                 default:
@@ -616,8 +577,7 @@ public class CommonRdbmsWriter {
                     forceUseUpdate = true;
                 }
 
-                INSERT_OR_REPLACE_TEMPLATE = WriterUtil.getWriteTemplate(columns, valueHolders, writeMode,
-                        dataBaseType, forceUseUpdate);
+                INSERT_OR_REPLACE_TEMPLATE = WriterUtil.getWriteTemplate(columns, valueHolders, writeMode, dataBaseType, forceUseUpdate);
                 writeRecordSql = String.format(INSERT_OR_REPLACE_TEMPLATE, this.table);
             }
         }

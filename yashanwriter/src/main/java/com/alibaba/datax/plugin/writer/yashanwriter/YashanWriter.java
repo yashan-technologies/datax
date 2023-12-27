@@ -16,7 +16,7 @@ public class YashanWriter extends Writer {
 
     public static class Job extends Writer.Job {
         private Configuration originalConfig = null;
-        private SubCommonYashanWriter.Job commonRdbmsWriterJob;
+        private SubYashanWriter.Job commonRdbmsWriterJob;
 
         public void preCheck() {
             this.init();
@@ -29,17 +29,17 @@ public class YashanWriter extends Writer {
             String writeMode = this.originalConfig.getString(Key.WRITE_MODE, "insert");
             this.originalConfig.set(Key.DISTRIBUTE_KEY, DistributeKey.getInstance().getDistributeKeys(this.originalConfig));
             String s = writeMode.trim().toLowerCase();
-            if (!s.equals("update") && !s.equals("insert")) {
+            if (!Constant.WriteMode.isValid(s)) {
                 throw DataXException
                         .asDataXException(
                                 DBUtilErrorCode.CONF_ERROR,
                                 String.format(
-                                        "写入模式(writeMode)配置错误. 因为YashanDB不支持配置项 writeMode: %s, YashanDB只能使用insert/update sql 插入数据" +
+                                        "写入模式(writeMode)配置错误. 因为YashanDB不支持配置项 writeMode: %s, YashanDB只能使用insert/update/bulkinsert/bulkupsert sql 插入数据" +
                                                 ". 请检查您的配置并作出修改",
                                         writeMode));
             }
 
-            this.commonRdbmsWriterJob = new SubCommonYashanWriter.Job(
+            this.commonRdbmsWriterJob = new SubYashanWriter.Job(
                     DATABASE_TYPE);
             this.commonRdbmsWriterJob.init(this.originalConfig);
         }
@@ -69,12 +69,12 @@ public class YashanWriter extends Writer {
 
     public static class Task extends Writer.Task {
         private Configuration writerSliceConfig;
-        private SubCommonYashanWriter.Task commonRdbmsWriterTask;
+        private SubYashanWriter.Task commonRdbmsWriterTask;
 
         @Override
         public void init() {
             this.writerSliceConfig = super.getPluginJobConf();
-            this.commonRdbmsWriterTask = new SubCommonYashanWriter.Task(DATABASE_TYPE);
+            this.commonRdbmsWriterTask = new SubYashanWriter.Task(DATABASE_TYPE);
             this.commonRdbmsWriterTask.init(this.writerSliceConfig);
         }
 

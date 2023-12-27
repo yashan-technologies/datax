@@ -10,8 +10,13 @@ YashanWriter 插件是 YashanDB 数据库的通用型 Writer 插件，实现了�
 
 YashanWriter 面向ETL开发工程师，他们使用 YashanWriter 从数仓导入数据到 YashanDB。同时 YashanWriter 亦可以作为数据迁移工具为DBA等用户提供服务。
 
+## 2. 工作流程
 
-## 2 实现原理
+![YashanWriter-flowchart.png](YashanWriter-flowchart.png)
+
+将读取线程(主线程 Main)、数据绑定线程 Binder 和写入线程 Writer 解耦，并开放 Binder 线程数的配置。
+
+## 3 实现原理
 
 YashanWriter 通过 DataX 框架获取 Reader 生成的协议数据，根据你配置的 `writeMode` 生成
 
@@ -20,16 +25,33 @@ YashanWriter 通过 DataX 框架获取 Reader 生成的协议数据，根据你�
 
 **或者**
 
-* `ON DUPLICATE KEY UPDATE ...`(没有遇到主键/唯一性索引冲突时，与 insert into 行为一致，冲突时会更新原有行的指定字段) 的语句写入数据到 YashanDB。出于性能考虑，采用了 `PreparedStatement + Batch`。
+* `ON DUPLICATE KEY UPDATE ...`(没有遇到主键/唯一性索引冲突时，与 insert into 行为一致，冲突时会更新原有行的指定字段) 的语句写入数据到 YashanDB。出于性能考虑，采用了 `PreparedStatement + Batch`
+
+**或者**
+
+* `INSERT /* +BULKLOAD */ INTO ...`(导入为冷数据，具有insert能力，适合对LSC表的大批量数据写入)
+
+**或者**
+
+* `INSERT /* +BULKLOAD DEDUPLICATE */ INTO ...`(导入为冷数据，具有update能力，适合对LSC表的大批量数据写入)。
 
 <br />
 
-    注意：目的表所在数据库必须是主库才能写入数据；整个任务至少需要具备 insert 的权限和对 SYS.DBA_DIST_KEY_COLUMNS 视图的查询权限，是否需要其他权限，取决于你任务配置中在 preSql 和 postSql 中指定的语句。
+注意：目的表所在数据库必须是主库才能写入数据；整个任务需要具备的最小权限如下表：
 
+| 表或视图                     | 权限     |
+|--------------------------|--------|
+| 目标表                      | insert |
+| SYS.DBA_DIST_KEY_COLUMNS | select |
+| SYS.DBA_DIST_KEY_COLUMNS | select |
+| V$NODE                   | select |
+| SYS.ROUTE$               | select |
 
-## 3 功能说明
+    是否需要其他权限，取决于你任务配置中在 preSql 和 postSql 中指定的语句。
 
-### 3.1 配置样例
+## 4 功能说明
+
+### 4.1 配置样例
 
 * 这里使用一份从内存产生到 YashanDB 导入的数据。
 
@@ -63,21 +85,24 @@ YashanWriter 通过 DataX 框架获取 Reader 生成的协议数据，根据你�
                     "name": "yashanwriter",
                     "parameter": {
                         "writeMode": "insert",
+                        "batchesPerTxn": 1,
                         "username": "sys",
                         "password": "yasdb_123",
-                        "batchError": false,
                         "column": [
-                            "id",
-                            "name"
+                            "ID",
+                            "NAME"
                         ],
+                      "parallel": {
+                          "binder": 2
+                      },
                         "preSql": [
-                            "delete from test"
+                            "DELETE FROM DATAX.TEST"
                         ],
                         "connection": [
                             {
                                 "jdbcUrl": "jdbc:yasdb://127.0.0.1:1688/sys",
                                 "table": [
-                                    "test"
+                                    "DATAX.TEST"
                                 ]
                             }
                         ]
@@ -91,7 +116,7 @@ YashanWriter 通过 DataX 框架获取 Reader 生成的协议数据，根据你�
 ```
 
 
-### 3.2 参数说明
+### 4.2 参数说明
 
 * **jdbcUrl**
 
@@ -132,12 +157,12 @@ YashanWriter 通过 DataX 框架获取 Reader 生成的协议数据，根据你�
 
 * **column**
 
-    * 描述：目的表需要写入数据的字段,字段之间用英文逗号分隔。例如: "column": ["id","name","age"]。如果要依次写入全部列，使用`*`表示, 例如: `"column": ["*"]`。
+    * 描述：目的表需要写入数据的字段,字段之间用英文逗号分隔。例如: "column": ["id","name","age"]。如果要依次写入全部列，使用`*`表示, 例如: `"column": ["*"]`。配置column时，列名大小写请与数据库内保持一致
 
       	**column配置项必须指定，不能留空！**
 
                注意：1、我们强烈不推荐你这样配置，因为当你目的表字段个数、类型等有改动时，你的任务可能运行不正确或者失败
-                    2、 column 不能配置任何常量值
+                    2、column 不能配置任何常量值
 
     * 必选：是 <br />
 
@@ -161,11 +186,17 @@ YashanWriter 通过 DataX 框架获取 Reader 生成的协议数据，根据你�
 
 * **writeMode**
 
-    * 描述：控制写入数据到目标表采用 `INSERT INTO` 或者 `ON DUPLICATE KEY UPDATE` 语句。YashanDB分布式部署下的LSC表不支持update模式。<br />
+    * 描述：控制写入数据到目标表采用的语句，其中：
+      * insert: `INSERT INTO`
+      * update: `INSERT ON DUPLICATE KEY UPDATE`
+      * bulkinsert: `INSERT /* +BULKLOAD */ INTO`
+      * bulkupsert: `INSERT /* +BULKLOAD DEDUPLICATE */ INTO`
+
+    * bulkinsert 和 bulkupsert 仅支持LSC表。<br />
 
     * 必选：是 <br />
 
-    * 所有选项：insert/update <br />
+    * 所有选项：insert/update/bulkinsert/bulkupsert <br />
 
     * 默认值：insert <br />
 
@@ -177,22 +208,44 @@ YashanWriter 通过 DataX 框架获取 Reader 生成的协议数据，根据你�
 
     * 默认值：2048 <br />
 
-* **batchError**
+* **session**
 
-  * 描述：多会话并行插入模式。打开此模式后，在批量插入的过程中会忽略插入失败的数据，实现真正的批量insert。打开此开关后YashanDB分布式部署下的插入性能将有较大提升。但对于插入失败的数据，DataX将不会进行重试。<br />
+    * 描述：设置YashanDB连接时的session信息，格式示例如下：<br />
+
+    ```
+    "session":[
+                "alter session set COMMIT_WAIT = wait",
+                "alter session set COLUMNAR_BULK_SIZE = 2048"
+    ]
+    ```
+
+    * 必选：否 <br />
+
+    * 默认值：无 <br />
+
+* **parallel.binder**
+
+  * 描述：binder 线程的线程数，如果 Binder 线程成为瓶颈，可以适当调大此参数。<br />
 
   * 必选：否 <br />
 
-  * 默认值：false <br />
+  * 默认值：3 <br />
 
+* **batchesPerTxn**
 
-### 3.3 类型转换
+    * 描述：每个事务中的数据批数，导入为热数据时，不建议调大此值；导入为冷数据时，建议将此值调大至百级或千级。<br />
+
+    * 必选：否 <br />
+
+    * 默认值：1 <br />
+
+### 4.3 类型转换
 
 类似 YashanReader ，目前 YashanWriter 支持大部分 YashanDB 类型，但也存在部分个别类型没有支持的情况，请注意检查你的类型。
 
 下面列出 YashanWriter 针对 YashanDB 类型转换列表:
 
-#### 3.3.1 YashanDB单机列存表LSC
+#### 4.3.1 YashanDB单机列存表LSC
 
 | DataX 内部类型 | YashanDB 单机 列存表LSC 数据类型                                                                                                                                                                                            |
 |------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -206,7 +259,7 @@ YashanWriter 通过 DataX 框架获取 Reader 生成的协议数据，根据你�
 请注意：
 * `受数据库限制：JSON类型仅支持insert，不支持update`。
 
-#### 3.3.2 YashanDB分布式列存表LSC
+#### 4.3.2 YashanDB分布式列存表LSC
 
 | DataX 内部类型 | YashanDB 单机 列存表LSC 数据类型                                                                                                                                                                                     |
 |------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -220,7 +273,7 @@ YashanWriter 通过 DataX 框架获取 Reader 生成的协议数据，根据你�
 请注意：
 * `受数据库限制：JSON类型仅支持insert，不支持update`。
 
-#### 3.3.3 YashanDB分布式列存表TAC
+#### 4.3.3 YashanDB分布式列存表TAC
 
 | DataX 内部类型 | YashanDB 单机 列存表LSC 数据类型                                                                                                                                                                                     |
 |------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -231,14 +284,14 @@ YashanWriter 通过 DataX 框架获取 Reader 生成的协议数据，根据你�
 | Boolean    | BOOLEAN                                                                                                                                                                                                     |
 | Bytes      | BLOB, RAW(SIZE)                                                                                                                                                                                             |
 
-## 4 性能报告
+## 5 性能报告
 
-### 4.1 环境准备
+### 5.1 环境准备
 
-### 4.2 测试报告
+### 5.2 测试报告
 
 
-## 5 约束限制
+## 6 约束限制
 
 
 
@@ -262,3 +315,9 @@ A: 目前有两种解法，第一种配置 pre 语句，该 sql 可以清理当�
 **Q: 上面第二种方法可以避免对线上数据造成影响，那我具体怎样操作?**
 
 A: 可以配置临时表导入
+
+***
+
+**Q: 日志中打印多个线程繁忙 `Xxx possibly busy.`，如何定位?**
+
+A: 结合插件的流程图，最上游的繁忙线程就是真正繁忙的线程。比如综合这两条日志 `Detected Binder idle time 259 s, Reader possibly busy.` `Detected Reader idle time 252 s, Writer possibly busy.`，可以得出，繁忙线程是 Writer 。

@@ -161,12 +161,12 @@ public final class WriterUtil {
                     .append(")").toString();
         } else if (writeMode.trim().toLowerCase().startsWith("bulkinsert")) {
             writeDataSqlTemplate = new StringBuilder()
-                    .append("INSERT /* +bulkload */ INTO %s (").append(StringUtils.join(columnHolders, ","))
+                    .append("INSERT /*+bulkload*/ INTO %s (").append(StringUtils.join(columnHolders, ","))
                     .append(") VALUES(").append(StringUtils.join(valueHolders, ","))
                     .append(")").toString();
         } else if (writeMode.trim().toLowerCase().startsWith("bulkupsert")) {
             writeDataSqlTemplate = new StringBuilder()
-                    .append("INSERT /* +bulkload deduplicate */ INTO %s (").append(StringUtils.join(columnHolders, ","))
+                    .append("INSERT /*+bulkload deduplicate*/ INTO %s (").append(StringUtils.join(columnHolders, ","))
                     .append(") VALUES(").append(StringUtils.join(valueHolders, ","))
                     .append(")").toString();
         } else {

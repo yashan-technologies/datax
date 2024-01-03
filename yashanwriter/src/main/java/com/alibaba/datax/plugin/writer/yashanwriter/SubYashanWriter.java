@@ -102,7 +102,7 @@ public class SubYashanWriter extends CommonRdbmsWriter {
         class Binder implements Runnable {
             @Override
             public void run() {
-                LOG.info("### Thread started! Thread name - [{}]", Thread.currentThread().getName());
+                LOG.info("### Binder started!");
                 while (!isExit || !recordsQue.isEmpty()) {
                     StmtData stmtData = getFromRecordsQue();
                     if (stmtData == null) {

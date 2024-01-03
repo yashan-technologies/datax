@@ -25,15 +25,15 @@ YashanWriter 通过 DataX 框架获取 Reader 生成的协议数据，根据你�
 
 **或者**
 
-* `ON DUPLICATE KEY UPDATE ...`(没有遇到主键/唯一性索引冲突时，与 insert into 行为一致，冲突时会更新原有行的指定字段) 的语句写入数据到 YashanDB。出于性能考虑，采用了 `PreparedStatement + Batch`
+* `INSERT ON DUPLICATE KEY UPDATE ...`(没有遇到主键/唯一性索引冲突时，与 insert into 行为一致，冲突时会更新原有行的指定字段) 的语句写入数据到 YashanDB。出于性能考虑，采用了 `PreparedStatement + Batch`
 
 **或者**
 
-* `INSERT /* +BULKLOAD */ INTO ...`(导入为冷数据，具有insert能力，适合对LSC表的大批量数据写入)
+* `INSERT /*+BULKLOAD*/ INTO ...`(导入为稳态数据，具有插入能力，适合对LSC表的大批量数据写入)
 
 **或者**
 
-* `INSERT /* +BULKLOAD DEDUPLICATE */ INTO ...`(导入为冷数据，具有update能力，适合对LSC表的大批量数据写入)。
+* `INSERT /*+BULKLOAD DEDUPLICATE*/ INTO ...`(导入为稳态数据，具有去重能力，适合对LSC表的大批量数据写入)。
 
 <br />
 
@@ -189,8 +189,8 @@ YashanWriter 通过 DataX 框架获取 Reader 生成的协议数据，根据你�
     * 描述：控制写入数据到目标表采用的语句，其中：
       * insert: `INSERT INTO`
       * update: `INSERT ON DUPLICATE KEY UPDATE`
-      * bulkinsert: `INSERT /* +BULKLOAD */ INTO`
-      * bulkupsert: `INSERT /* +BULKLOAD DEDUPLICATE */ INTO`
+      * bulkinsert: `INSERT /*+BULKLOAD*/ INTO`
+      * bulkupsert: `INSERT /*+BULKLOAD DEDUPLICATE*/ INTO`
 
     * bulkinsert 和 bulkupsert 仅支持LSC表。<br />
 
@@ -233,7 +233,7 @@ YashanWriter 通过 DataX 框架获取 Reader 生成的协议数据，根据你�
 
 * **batchesPerTxn**
 
-    * 描述：每个事务中的数据批数，导入为热数据时，不建议调大此值；导入为冷数据时，建议将此值调大至百级或千级。<br />
+    * 描述：每个事务中的数据批数，导入为可变数据时，不建议调大此值；导入为稳态数据时，建议将此值调大至百级或千级。<br />
 
     * 必选：否 <br />
 
@@ -257,7 +257,7 @@ YashanWriter 通过 DataX 框架获取 Reader 生成的协议数据，根据你�
 | Bytes      | BLOB, RAW(SIZE)                                                                                                                                                                                                    |
 
 请注意：
-* `受数据库限制：JSON类型仅支持insert，不支持update`。
+* `受数据库限制：JSON类型仅支持insert和bulkinsert，不支持update和bulkupsert`。
 
 #### 4.3.2 YashanDB分布式列存表LSC
 
@@ -271,7 +271,7 @@ YashanWriter 通过 DataX 框架获取 Reader 生成的协议数据，根据你�
 | Bytes      | BLOB, RAW(SIZE)                                                                                                                                                                                             |
 
 请注意：
-* `受数据库限制：JSON类型仅支持insert，不支持update`。
+* `受数据库限制：JSON类型仅支持insert和bulkinsert，不支持update和bulkupsert`。
 
 #### 4.3.3 YashanDB分布式列存表TAC
 

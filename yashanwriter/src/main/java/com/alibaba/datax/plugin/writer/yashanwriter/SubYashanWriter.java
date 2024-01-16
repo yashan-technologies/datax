@@ -49,7 +49,7 @@ public class SubYashanWriter extends CommonRdbmsWriter {
             LOG.info("### Writer started!");
             int batchCnt = 0;
             StmtData stmtData;
-            while (!task.IsExit()) {
+            while (!task.isExit()) {
                 if ((stmtData = task.getFromReadyQue()) == null) {
                     // 流程结束时概率性出现stmtData为null的情况
                     continue;
@@ -208,8 +208,9 @@ public class SubYashanWriter extends CommonRdbmsWriter {
             return stmtData;
         }
 
-        public Boolean IsExit() {
-            return throwable != null || (this.isExit && this.readyQue.isEmpty() && executor.isTerminated());
+        public Boolean isExit() {
+            // You must check whether the executor is terminated before checking if the ready queue is empty
+            return throwable != null || (this.isExit && executor.isTerminated() && this.readyQue.isEmpty());
         }
 
         public Task(DataBaseType dataBaseType) {

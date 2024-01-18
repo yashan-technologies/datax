@@ -172,7 +172,7 @@ public final class WriterUtil {
                     .append(")").toString();
         } else {
             throw DataXException.asDataXException(DBUtilErrorCode.ILLEGAL_VALUE,
-                    String.format("您所配置的 writeMode:%s 错误. 因为 YashanWriter 目前仅支持 replace, update, bulkinsert 或 bulkupsert 四种方式. 请检查您的配置并作出修改.", writeMode));
+                    String.format("您所配置的 writeMode:%s 错误. 因为 YashanDBWriter 目前仅支持 replace, update, bulkinsert 或 bulkupsert 四种方式. 请检查您的配置并作出修改.", writeMode));
         }
         return writeDataSqlTemplate;
     }

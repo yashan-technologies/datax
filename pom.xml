@@ -85,7 +85,7 @@
         <module>starrocksreader</module>
         <module>sybasereader</module>
         <module>dorisreader</module>
-        <module>yashanreader</module>
+        <module>yashandbreader</module>
 
         <!-- writer -->
         <module>mysqlwriter</module>
@@ -132,7 +132,7 @@
         <module>adbmysqlwriter</module>
         <module>sybasewriter</module>
         <module>neo4jwriter</module>
-        <module>yashanwriter</module>
+        <module>yashandbwriter</module>
 
         <!-- common support module -->
         <module>plugin-rdbms-util</module>

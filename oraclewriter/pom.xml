@@ -31,6 +31,7 @@
 			<groupId>ch.qos.logback</groupId>
 			<artifactId>logback-classic</artifactId>
 		</dependency>
+
 		<dependency>
 			<groupId>com.alibaba.datax</groupId>
 			<artifactId>plugin-rdbms-util</artifactId>
@@ -48,6 +49,7 @@
 			<artifactId>xdb</artifactId>
 			<version>19.3.0.0</version>
 		</dependency>
+
 	</dependencies>
 	<build>
 		<plugins>

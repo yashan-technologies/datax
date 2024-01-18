@@ -230,7 +230,7 @@
             <outputDirectory>datax</outputDirectory>
         </fileSet>
         <fileSet>
-            <directory>yashanreader/target/datax/</directory>
+            <directory>yashandbreader/target/datax/</directory>
             <includes>
                 <include>**/*.*</include>
             </includes>
@@ -505,7 +505,7 @@
             <outputDirectory>datax</outputDirectory>
         </fileSet>
         <fileSet>
-            <directory>yashanwriter/target/datax/</directory>
+            <directory>yashandbwriter/target/datax/</directory>
             <includes>
                 <include>**/*.*</include>
             </includes>

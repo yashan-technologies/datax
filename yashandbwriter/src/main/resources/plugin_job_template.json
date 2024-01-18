@@ -1,0 +1,24 @@
+{
+    "name": "yashandbwriter",
+    "parameter": {
+        "column": ["*"],
+        "connection": [
+            {
+                "jdbcUrl": "",
+                "table": []
+            }
+        ],
+        "parallel": {
+            "binder": 3
+        },
+        "batchSize":2048,
+        "batchByteSize": 33554432,
+        "password": "",
+        "username": "",
+        "writeMode": "",
+        "preSql": [],
+        "postSql": [],
+        "emptyAsNull": true,
+        "dryRun": false
+    }
+}

@@ -79,7 +79,7 @@
         <module>loghubreader</module>
         <module>datahubreader</module>
         <module>starrocksreader</module>
-        <module>yashanreader</module>
+        <module>yashandbreader</module>
 
         <!-- writer -->
         <module>mysqlwriter</module>
@@ -124,12 +124,12 @@
         <module>doriswriter</module>
         <module>selectdbwriter</module>
         <module>adbmysqlwriter</module>
-        <module>yashanwriter</module>
+        <module>yashandbwriter</module>
 
         <!-- common support module -->
         <module>plugin-rdbms-util</module>
         <module>plugin-unstructured-storage-util</module>
-       
+
     </modules>
 
     <dependencyManagement>

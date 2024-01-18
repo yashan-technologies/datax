@@ -353,6 +353,7 @@ public class CommonRdbmsWriter {
                 connection.setAutoCommit(false);
                 preparedStatement = connection
                         .prepareStatement(this.writeRecordSql);
+
                 for (Record record : buffer) {
                     preparedStatement = fillPreparedStatement(
                             preparedStatement, record);
@@ -413,7 +414,6 @@ public class CommonRdbmsWriter {
                 throws SQLException {
             for (int i = 0; i < this.columnNumber; i++) {
                 int columnSqltype = this.resultSetMetaData.getMiddle().get(i);
-//                LOG.info("### Writer: columnSqlType:{}", columnSqltype);
                 String typeName = this.resultSetMetaData.getRight().get(i);
                 preparedStatement = fillPreparedStatementColumnType(preparedStatement, i, columnSqltype, typeName, record.getColumn(i));
             }
@@ -551,8 +551,7 @@ public class CommonRdbmsWriter {
                             .asDataXException(
                                     DBUtilErrorCode.UNSUPPORTED_TYPE,
                                     String.format(
-                                            "您的配置文件中的列配置信息有误. 因为DataX 不支持数据库写入这种字段类型. 字段名:[%s], 字段类型:[%d], " +
-                                                    "字段Java类型:[%s]. 请修改表中该字段的类型或者不同步该字段.",
+                                            "您的配置文件中的列配置信息有误. 因为DataX 不支持数据库写入这种字段类型. 字段名:[%s], 字段类型:[%d], 字段Java类型:[%s]. 请修改表中该字段的类型或者不同步该字段.",
                                             this.resultSetMetaData.getLeft()
                                                     .get(columnIndex),
                                             this.resultSetMetaData.getMiddle()

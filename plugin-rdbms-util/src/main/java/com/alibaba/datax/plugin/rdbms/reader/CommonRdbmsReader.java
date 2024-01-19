@@ -60,7 +60,7 @@ public class CommonRdbmsReader {
                     originalConfig.toJSON());
         }
 
-        public void preCheck(Configuration originalConfig, DataBaseType dataBaseType) {
+        public void preCheck(Configuration originalConfig,DataBaseType dataBaseType) {
             /*检查每个表是否有读权限，以及querySql跟splik Key是否正确*/
             Configuration queryConf = ReaderSplitUtil.doPreCheckSplit(originalConfig);
             String splitPK = queryConf.getString(Key.SPLIT_PK);
@@ -68,15 +68,15 @@ public class CommonRdbmsReader {
             String username = queryConf.getString(Key.USERNAME);
             String password = queryConf.getString(Key.PASSWORD);
             ExecutorService exec;
-            if (connList.size() < 10) {
+            if (connList.size() < 10){
                 exec = Executors.newFixedThreadPool(connList.size());
-            } else {
+            }else{
                 exec = Executors.newFixedThreadPool(10);
             }
             Collection<PreCheckTask> taskList = new ArrayList<PreCheckTask>();
-            for (int i = 0, len = connList.size(); i < len; i++) {
+            for (int i = 0, len = connList.size(); i < len; i++){
                 Configuration connConf = Configuration.from(connList.get(i).toString());
-                PreCheckTask t = new PreCheckTask(username, password, connConf, dataBaseType, splitPK);
+                PreCheckTask t = new PreCheckTask(username,password,connConf,dataBaseType,splitPK);
                 taskList.add(t);
             }
             List<Future<Boolean>> results = Lists.newArrayList();
@@ -86,13 +86,13 @@ public class CommonRdbmsReader {
                 Thread.currentThread().interrupt();
             }
 
-            for (Future<Boolean> result : results) {
+            for (Future<Boolean> result : results){
                 try {
                     result.get();
                 } catch (ExecutionException e) {
                     DataXException de = (DataXException) e.getCause();
                     throw de;
-                } catch (InterruptedException e) {
+                }catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                 }
             }
@@ -123,7 +123,7 @@ public class CommonRdbmsReader {
 
         private DataBaseType dataBaseType;
         private int taskGroupId = -1;
-        private int taskId = -1;
+        private int taskId=-1;
 
         private String username;
         private String password;
@@ -201,7 +201,7 @@ public class CommonRdbmsReader {
             this(dataBaseType, -1, -1);
         }
 
-        public Task(DataBaseType dataBaseType, int taskGropuId, int taskId) {
+        public Task(DataBaseType dataBaseType,int taskGropuId, int taskId) {
             this.dataBaseType = dataBaseType;
             this.taskGroupId = taskGropuId;
             this.taskId = taskId;
@@ -209,7 +209,7 @@ public class CommonRdbmsReader {
 
         public void init(Configuration readerSliceConfig) {
 
-            /* for database connection */
+			/* for database connection */
 
             this.username = readerSliceConfig.getString(Key.USERNAME);
             this.password = readerSliceConfig.getString(Key.PASSWORD);
@@ -224,7 +224,7 @@ public class CommonRdbmsReader {
                                     DBUtilErrorCode.JDBC_OB10_ADDRESS_ERROR, "JDBC OB10格式错误，请联系askdatax");
                 }
                 LOG.info("this is ob1_0 jdbc url.");
-                this.username = ss[1].trim() + ":" + this.username;
+                this.username = ss[1].trim() +":"+this.username;
                 this.jdbcUrl = ss[2];
                 LOG.info("this is ob1_0 jdbc url. user=" + this.username + " :url=" + this.jdbcUrl);
             }
@@ -245,7 +245,7 @@ public class CommonRdbmsReader {
 
             LOG.info("Begin to read record by Sql: [{}\n] {}.",
                     querySql, basicMsg);
-            PerfRecord queryPerfRecord = new PerfRecord(taskGroupId, taskId, PerfRecord.PHASE.SQL_QUERY);
+            PerfRecord queryPerfRecord = new PerfRecord(taskGroupId,taskId, PerfRecord.PHASE.SQL_QUERY);
             queryPerfRecord.start();
 
             Connection conn = DBUtil.getConnection(this.dataBaseType, jdbcUrl,
@@ -282,7 +282,7 @@ public class CommonRdbmsReader {
                 LOG.info("Finished read record by Sql: [{}\n] {}.",
                         querySql, basicMsg);
 
-            } catch (Exception e) {
+            }catch (Exception e) {
                 throw RdbmsException.asQueryException(this.dataBaseType, e, querySql, table, username);
             } finally {
                 DBUtil.closeDBResources(null, conn);
@@ -296,11 +296,11 @@ public class CommonRdbmsReader {
         public void destroy(Configuration originalConfig) {
             // do nothing
         }
-
-        protected Record transportOneRecord(RecordSender recordSender, ResultSet rs,
-                                            ResultSetMetaData metaData, int columnNumber, String mandatoryEncoding,
-                                            TaskPluginCollector taskPluginCollector) {
-            Record record = buildRecord(recordSender, rs, metaData, columnNumber, mandatoryEncoding, taskPluginCollector);
+        
+        protected Record transportOneRecord(RecordSender recordSender, ResultSet rs, 
+                ResultSetMetaData metaData, int columnNumber, String mandatoryEncoding, 
+                TaskPluginCollector taskPluginCollector) {
+            Record record = buildRecord(recordSender,rs,metaData,columnNumber,mandatoryEncoding,taskPluginCollector); 
             recordSender.sendToWriter(record);
             return record;
         }
@@ -427,7 +427,6 @@ public class CommonRdbmsReader {
                     throw (DataXException) e;
                 }
             }
-//            LOG.info("### Reader::DataType List:: {}", list);
             return record;
         }
     }

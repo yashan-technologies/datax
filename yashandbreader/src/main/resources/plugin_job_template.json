@@ -1,0 +1,15 @@
+{
+    "name": "yashandbreader",
+    "parameter": {
+        "username": "",
+        "password": "",
+        "column": [],
+        "splitPk": "",
+        "connection": [
+            {
+                "table": [],
+                "jdbcUrl": []
+            }
+        ]
+    }
+}

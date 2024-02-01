@@ -472,7 +472,7 @@ public class SubYashanDBWriter extends CommonRdbmsWriter {
                     return;
                 }
                 stmtData.clear();
-                for (int i = 0; i < 3; i++) {
+                for (int i = 0; i < binderThreadNum; i++) {
                     executor.submit(new Binder(), "bindThread-" + i);
                 }
                 while ((record = recordReceiver.getFromReader()) != null) {

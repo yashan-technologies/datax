@@ -476,6 +476,14 @@ public final class DBUtil {
             throw new IllegalStateException(e);
         }
     }
+    public static void closeDBResources(Connection conn) {
+        if (null != conn) {
+            try {
+                conn.close();
+            } catch (SQLException unused) {
+            }
+        }
+    }
 
     public static void closeDBResources(ResultSet rs, Statement stmt,
                                         Connection conn) {
@@ -503,6 +511,9 @@ public final class DBUtil {
 
     public static void closeDBResources(Statement stmt, Connection conn) {
         closeDBResources(null, stmt, conn);
+    }
+    public static void closeDBResources(Statement stmt) {
+        closeDBResources(null, stmt, null);
     }
 
     public static List<String> getTableColumns(DataBaseType dataBaseType,

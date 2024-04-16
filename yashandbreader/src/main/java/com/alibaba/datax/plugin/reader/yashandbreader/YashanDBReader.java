@@ -4,26 +4,27 @@ import com.alibaba.datax.common.exception.DataXException;
 import com.alibaba.datax.common.plugin.RecordSender;
 import com.alibaba.datax.common.spi.Reader;
 import com.alibaba.datax.common.util.Configuration;
+import com.alibaba.datax.plugin.rdbms.reader.CommonRdbmsReader;
 import com.alibaba.datax.plugin.rdbms.reader.Key;
 import com.alibaba.datax.plugin.rdbms.reader.util.HintUtil;
 import com.alibaba.datax.plugin.rdbms.util.DBUtilErrorCode;
 import com.alibaba.datax.plugin.rdbms.util.DataBaseType;
 import org.apache.commons.lang3.StringUtils;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.util.List;
 
+/**
+ * YashanDB 读插件
+ */
 public class YashanDBReader extends Reader {
+
+    private static final int DEFAULT_FETCH_SIZE = 1024;
 
     private static final DataBaseType DATABASE_TYPE = DataBaseType.YashanDB;
 
     public static class Job extends Reader.Job {
-        private static final Logger LOG = LoggerFactory
-                .getLogger(YashanDBReader.Job.class);
-
-        private Configuration originalConfig = null;
-        private SubYashanDBReader.Job commonRdbmsReaderJob;
+        private Configuration originalConfig;
+        private CommonRdbmsReader.Job commonRdbmsReaderJob;
 
         @Override
         public void init() {
@@ -31,7 +32,7 @@ public class YashanDBReader extends Reader {
 
             dealFetchSize(this.originalConfig);
 
-            this.commonRdbmsReaderJob = new SubYashanDBReader.Job(
+            this.commonRdbmsReaderJob = new CommonRdbmsReader.Job(
                     DATABASE_TYPE);
             this.commonRdbmsReaderJob.init(this.originalConfig);
 
@@ -64,7 +65,7 @@ public class YashanDBReader extends Reader {
         private void dealFetchSize(Configuration originalConfig) {
             int fetchSize = originalConfig.getInt(
                     com.alibaba.datax.plugin.rdbms.reader.Constant.FETCH_SIZE,
-                    Constant.DEFAULT_FETCH_SIZE);
+                    DEFAULT_FETCH_SIZE);
             if (fetchSize < 1) {
                 throw DataXException
                         .asDataXException(DBUtilErrorCode.REQUIRED_VALUE,
@@ -79,9 +80,10 @@ public class YashanDBReader extends Reader {
         private void dealHint(Configuration originalConfig) {
             String hint = originalConfig.getString(Key.HINT);
             if (StringUtils.isNotBlank(hint)) {
-                boolean isTableMode = originalConfig.getBool(com.alibaba.datax.plugin.rdbms.reader.Constant.IS_TABLE_MODE).booleanValue();
+                boolean isTableMode = originalConfig.getBool(com.alibaba.datax.plugin.rdbms.reader.Constant.IS_TABLE_MODE);
                 if (!isTableMode) {
-                    throw DataXException.asDataXException(YashanDBReaderErrorCode.HINT_ERROR, "当且仅当非 querySql 模式读取 YashanDB 时才能配置 HINT.");
+                    throw DataXException.asDataXException(DBUtilErrorCode.YASHANDB_HINT_ERROR,
+                            "当且仅当非 querySql 模式读取 YashanDB 时才能配置 HINT.");
                 }
                 HintUtil.initHintConf(DATABASE_TYPE, originalConfig);
             }
@@ -91,12 +93,12 @@ public class YashanDBReader extends Reader {
     public static class Task extends Reader.Task {
 
         private Configuration readerSliceConfig;
-        private SubYashanDBReader.Task commonRdbmsReaderTask;
+        private CommonRdbmsReader.Task commonRdbmsReaderTask;
 
         @Override
         public void init() {
             this.readerSliceConfig = super.getPluginJobConf();
-            this.commonRdbmsReaderTask = new SubYashanDBReader.Task(
+            this.commonRdbmsReaderTask = new CommonRdbmsReader.Task(
                     DATABASE_TYPE, super.getTaskGroupId(), super.getTaskId());
             this.commonRdbmsReaderTask.init(this.readerSliceConfig);
         }

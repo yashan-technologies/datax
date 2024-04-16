@@ -14,6 +14,7 @@ import com.alibaba.datax.common.statistics.PerfRecord;
 import com.alibaba.datax.common.statistics.PerfTrace;
 import com.alibaba.datax.common.util.Configuration;
 import com.alibaba.datax.plugin.rdbms.OracleTypes;
+import com.alibaba.datax.plugin.rdbms.YasTypes;
 import com.alibaba.datax.plugin.rdbms.reader.util.OriginalConfPretreatmentUtil;
 import com.alibaba.datax.plugin.rdbms.reader.util.PreCheckTask;
 import com.alibaba.datax.plugin.rdbms.reader.util.ReaderSplitUtil;
@@ -335,6 +336,10 @@ public class CommonRdbmsReader {
                         case Types.NCLOB:
                         case OracleTypes.INTERVALYM:
                         case OracleTypes.INTERVALDS:
+                        case YasTypes.JSON:
+                        case YasTypes.YM_INTERVAL:
+                        case YasTypes.DS_INTERVAL:
+                        case Types.ROWID:
                             record.addColumn(new StringColumn(rs.getString(i)));
                             break;
 

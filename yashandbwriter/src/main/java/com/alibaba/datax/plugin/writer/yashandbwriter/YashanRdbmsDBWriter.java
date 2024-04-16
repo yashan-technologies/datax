@@ -17,95 +17,112 @@ import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.sql.*;
-import java.util.*;
-import java.util.concurrent.*;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.sql.Types;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
-public class SubYashanDBWriter extends CommonRdbmsWriter {
-
-    /**
-     * 写入线程，将StmtData中的数据写入YashanDB
-     */
-    static class Writer implements Runnable {
-
-        private final Task task;
-        private final Connection conn;
-        private final int commitBatches;
-        protected static final Logger LOG = LoggerFactory
-                .getLogger(Writer.class);
-
-        public Writer(Task task, Connection conn, int commitBatches) {
-            this.task = task;
-            this.conn = conn;
-            this.commitBatches = commitBatches;
-        }
-
-        @Override
-        public void run() {
-            LOG.info("### Writer started!");
-            int batchCnt = 0;
-            StmtData stmtData;
-            while (Boolean.FALSE.equals(task.isExit())) {
-                if ((stmtData = task.getFromReadyQue()) == null) {
-                    // 流程结束时概率性出现stmtData为null的情况
-                    continue;
-                }
-                //do batch insert
-                try {
-                    stmtData.getPstmt().executeBatch(); // 容错失败时，抛出 SQLException
-                    dealWithFailedRecord(stmtData, task.getTaskPluginCollector());
-                    batchCnt++;
-                    if (batchCnt >= this.commitBatches) {
-                        batchCnt = 0;
-                        conn.commit(); // 容错失败时，抛出 SQLException
-                    }
-                } catch (SQLException e) {
-                    task.throwable = e;
-                    throw DataXException.asDataXException(
-                            DBUtilErrorCode.WRITE_DATA_ERROR, e);
-                } finally {
-                    task.addToFreeQue(stmtData);
-                }
-            }
-
-            if (batchCnt > 0) {
-                try {
-                    conn.commit();
-                } catch (SQLException e) {
-                    task.throwable = e;
-                    throw DataXException.asDataXException(
-                            DBUtilErrorCode.WRITE_DATA_ERROR, e);
-                }
-            }
-            LOG.info("### Writer finished!");
-        }
-
-        private void dealWithFailedRecord(StmtData stmtData, TaskPluginCollector taskPluginCollector) {
-            String msg;
-            Record r;
-            Iterator<Record> recordIterator = stmtData.getWriteBuffer().iterator();
-            for (int i = 0; i < stmtData.getWriteBuffer().size(); i++) {
-                r = recordIterator.next();
-                if ((msg = ((YasStatement) stmtData.getPstmt()).getBatchError(i)) != null) {
-                    taskPluginCollector.collectDirtyRecord(r, msg);
-                }
-            }
-        }
-    }
+/**
+ * YashanDB 写插件能力
+ */
+public class YashanRdbmsDBWriter extends CommonRdbmsWriter {
 
     public static class Task extends CommonRdbmsWriter.Task {
+
+        /**
+         * 写入线程，将StmtData中的数据写入YashanDB
+         */
+        static class Writer implements Runnable {
+
+            private final Task task;
+            private final Connection conn;
+            private final int commitBatches;
+            protected final Logger LOG = LoggerFactory
+                    .getLogger(Writer.class);
+
+            public Writer(Task task, Connection conn, int commitBatches) {
+                this.task = task;
+                this.conn = conn;
+                this.commitBatches = commitBatches;
+            }
+
+            @Override
+            public void run() {
+                LOG.info("### Writer started!");
+                int batchCnt = 0;
+                StmtData stmtData = null;
+                while (Boolean.FALSE.equals(task.isExit())) {
+                    try {
+                        if ((stmtData = task.getFromReadyQue()) == null) {
+                            // 流程结束时概率性出现stmtData为null的情况
+                            continue;
+                        }
+                        //do batch insert
+                        stmtData.getPstmt().executeBatch(); // 容错失败时，抛出 SQLException
+                        dealWithFailedRecord(stmtData, task.getTaskPluginCollector());
+                        batchCnt++;
+                        if (batchCnt >= this.commitBatches) {
+                            batchCnt = 0;
+                            conn.commit(); // 容错失败时，抛出 SQLException
+                        }
+                    } catch (SQLException | InterruptedException e) {
+                        task.throwable = e;
+                        throw DataXException.asDataXException(
+                                DBUtilErrorCode.WRITE_DATA_ERROR, e);
+                    } finally {
+                        if (stmtData != null)
+                            task.addToFreeQue(stmtData);
+                    }
+                }
+
+                if (batchCnt > 0) {
+                    try {
+                        conn.commit();
+                    } catch (SQLException e) {
+                        task.throwable = e;
+                        throw DataXException.asDataXException(
+                                DBUtilErrorCode.WRITE_DATA_ERROR, e);
+                    }
+                }
+                LOG.info("### Writer finished!");
+            }
+
+            private void dealWithFailedRecord(StmtData stmtData, TaskPluginCollector taskPluginCollector) {
+                String msg;
+                Record r;
+                Iterator<Record> recordIterator = stmtData.getWriteBuffer().iterator();
+                for (int i = 0; i < stmtData.getWriteBuffer().size(); i++) {
+                    r = recordIterator.next();
+                    if ((msg = ((YasStatement) stmtData.getPstmt()).getBatchError(i)) != null) {
+                        taskPluginCollector.collectDirtyRecord(r, msg);
+                    }
+                }
+            }
+        }
 
         class Binder implements Runnable {
             @Override
             public void run() {
                 LOG.info("### Binder started!");
                 while (Boolean.FALSE.equals(isExit) || !recordsQue.isEmpty()) {
-                    StmtData stmtData = getFromRecordsQue();
-                    if (stmtData == null) {
-                        continue;
-                    }
                     try {
+                        StmtData stmtData = getFromRecordsQue();
+                        if (stmtData == null) {
+                            continue;
+                        }
                         stmtData.setPstmt(fillPreparedStatement(stmtData.getPstmt(), stmtData.getWriteBuffer()));
                         addToReadyQue(stmtData);
                     } catch (Throwable e) {
@@ -114,6 +131,36 @@ public class SubYashanDBWriter extends CommonRdbmsWriter {
                     }
                 }
                 LOG.info("### Thread finished! Thread name - [{}]", Thread.currentThread().getName());
+            }
+        }
+
+        public static class StmtData {
+            private PreparedStatement pStmt;
+            private final List<Record> writeBuffer = new ArrayList<>();
+
+            public PreparedStatement getPstmt() {
+                return pStmt;
+            }
+
+            public void setPstmt(PreparedStatement pStmt) {
+                this.pStmt = pStmt;
+            }
+
+            public List<Record> getWriteBuffer() {
+                return writeBuffer;
+            }
+
+            public StmtData(PreparedStatement pStmtr) {
+                this.pStmt = pStmtr;
+            }
+
+            public void clear() throws SQLException {
+                if (pStmt != null) {
+                    pStmt.clearBatch();
+                }
+                if (!writeBuffer.isEmpty()) {
+                    writeBuffer.clear();
+                }
             }
         }
 
@@ -127,12 +174,12 @@ public class SubYashanDBWriter extends CommonRdbmsWriter {
         private BlockingQueue<StmtData> freeQue;
         private static final int WAIT_TIMEOUT = 30 * 1000;
         private static final int DETECT_INTERVAL = 1000;
-        private Boolean isExit = false;
+        private volatile boolean isExit = false;
         private long readyQueCounts = 0L;
         private final AtomicLong recordsQueCounts = new AtomicLong(0);
         private long freeQueCounts = 0L;
         private static final int CAS_WAIT_TIME = 3;
-        private Throwable throwable;
+        private volatile Throwable throwable;
         private ExecutorService executor;
         Map<Integer, Boolean> dkMap = new HashMap<>();
 
@@ -140,12 +187,11 @@ public class SubYashanDBWriter extends CommonRdbmsWriter {
             return taskPluginCollector;
         }
 
-
         public void addToReadyQue(StmtData stmtData) {
             this.readyQue.offer(stmtData);
         }
 
-        private StmtData getFromReadyQue() {
+        private StmtData getFromReadyQue() throws InterruptedException {
             StmtData stmtData;
             long endTime = System.currentTimeMillis() + CAS_WAIT_TIME;
             while ((stmtData = this.readyQue.poll()) == null && !isExit) {
@@ -156,6 +202,7 @@ public class SubYashanDBWriter extends CommonRdbmsWriter {
                     }
                     endTime = System.currentTimeMillis() + CAS_WAIT_TIME;
                 }
+                Thread.sleep(1000);
             }
             return stmtData;
         }
@@ -164,7 +211,7 @@ public class SubYashanDBWriter extends CommonRdbmsWriter {
             this.recordsQue.offer(stmtData);
         }
 
-        private StmtData getFromRecordsQue() {
+        private StmtData getFromRecordsQue() throws InterruptedException {
             StmtData stmtData;
             long endTime = System.currentTimeMillis() + CAS_WAIT_TIME;
             while ((stmtData = this.recordsQue.poll()) == null && !isExit) {
@@ -174,17 +221,18 @@ public class SubYashanDBWriter extends CommonRdbmsWriter {
                     }
                     endTime = System.currentTimeMillis() + CAS_WAIT_TIME;
                 }
-
+                Thread.sleep(1000);
             }
             return stmtData;
         }
 
         public void addToFreeQue(StmtData stmtData) {
             try {
+                stmtData.clear();
                 while (!this.freeQue.offer(stmtData, 10, TimeUnit.MILLISECONDS) && Boolean.FALSE.equals(isExit)) {
                     LOG.debug("### freeQue is full, maybe read from channel is too slow.");
                 }
-            } catch (InterruptedException e) {
+            } catch (InterruptedException | SQLException e) {
                 throw new RuntimeException(e);
             }
         }
@@ -215,13 +263,13 @@ public class SubYashanDBWriter extends CommonRdbmsWriter {
 
         public void init(Configuration writerSliceConfig) {
             super.init(writerSliceConfig);
-            batchesPerTxn = writerSliceConfig.getInt(YashanDBWriterKey.BATCHES_PER_TXN, Constant.BATCHES_PER_TXN);
+            batchesPerTxn = writerSliceConfig.getInt(Constant.BATCHES_PER_TXN, Constant.DEFAULT_BATCHES_PER_TXN_VAL);
 
-            binderThreadNum = writerSliceConfig.getInt(YashanDBWriterKey.BINDER_THREAD_NUM, Constant.BINDER_THREAD_NUM);
+            binderThreadNum = writerSliceConfig.getInt(Constant.BINDER_THREAD_NUM, Constant.DEFAULT_BINDER_THREAD_NUM_VAL);
             if (binderThreadNum <= 0) {
-                throw DataXException.asDataXException(YashanDBWriterErrorCode.ILLEGAL_PARAMETER_ERR, String.format("parallel.binder 的值应该大于0，而这里是【%s】", binderThreadNum));
+                throw DataXException.asDataXException(DBUtilErrorCode.YASHANDB_ILLEGAL_PARAMETER_ERR, String.format("parallel.binder 的值应该大于0，而这里是【%s】", binderThreadNum));
             }
-            distributeKeys = DistributeKey.getInstance().getDistributeKeys(jdbcUrl, username, password, table);
+            distributeKeys = YashanDBDistributeKeyUtil.INSTANCE.getDistributeKeys(jdbcUrl, username, password, table);
             executor = Executors.newFixedThreadPool(binderThreadNum);
             freeQue = new ArrayBlockingQueue<>(binderThreadNum + 1);
         }
@@ -450,13 +498,12 @@ public class SubYashanDBWriter extends CommonRdbmsWriter {
                     PreparedStatement pStmt = connection.prepareStatement(this.writeRecordSql);
                     ((YasStatement) pStmt).setIsBatchError(Constant.IS_BATCH_ERROR);
 
-                    List<Record> writeBuffer = new ArrayList<>();
-                    StmtData stmtData = new StmtData(pStmt, writeBuffer);
-                    this.addToFreeQue(stmtData);
+                    StmtData stmtData = new StmtData(pStmt);
+                    addToFreeQue(stmtData);
                 } catch (SQLException e) {
                     // pStmt 初始化失败
                     throw DataXException.asDataXException(
-                            YashanDBWriterErrorCode.PSTMT_INIT_FAILED, e);
+                            DBUtilErrorCode.YASHANDB_PSTMT_INIT_FAILED, e);
                 }
             }
 
@@ -468,10 +515,9 @@ public class SubYashanDBWriter extends CommonRdbmsWriter {
             try {
                 Record record;
                 stmtData = this.getFromFreeQue();
-                if(stmtData==null) {
+                if (stmtData == null) {
                     return;
                 }
-                stmtData.clear();
                 for (int i = 0; i < binderThreadNum; i++) {
                     executor.submit(new Binder(), "bindThread-" + i);
                 }
@@ -489,7 +535,7 @@ public class SubYashanDBWriter extends CommonRdbmsWriter {
                     if (throwable != null) {
                         throw DataXException
                                 .asDataXException(
-                                        YashanDBWriterErrorCode.SUB_THREAD_ERR,
+                                        DBUtilErrorCode.YASHANDB_SUB_THREAD_ERR,
                                         throwable);
                     }
                     stmtData.getWriteBuffer().add(record);
@@ -498,30 +544,27 @@ public class SubYashanDBWriter extends CommonRdbmsWriter {
                         this.addToRecordsQue(stmtData);
                         bufferBytes = 0;
                         stmtData = this.getFromFreeQue();
-                        if(stmtData!=null) {
-                            stmtData.clear();
-                        }
                     }
                 }
                 if (throwable != null) {
                     throw DataXException
                             .asDataXException(
-                                    YashanDBWriterErrorCode.SUB_THREAD_ERR,
+                                    DBUtilErrorCode.YASHANDB_SUB_THREAD_ERR,
                                     throwable);
                 }
                 if (!stmtData.getWriteBuffer().isEmpty()) {
                     this.addToRecordsQue(stmtData);
                 }
-            } catch (Exception e) {
+            } catch (Throwable e) {
                 throw DataXException.asDataXException(
                         DBUtilErrorCode.WRITE_DATA_ERROR, e);
             } finally {
                 try {
                     this.isExit = true;
                     waitBinderShutdown();
-                    thread.join(WAIT_TIMEOUT);
+                    thread.join();
                     closeStatement();
-                    DBUtil.closeDBResources(null, null, connection);
+                    DBUtil.closeDBResources(connection);
                     LOG.info("### close connection succeed.");
                     if (throwable != null) {
                         throw DataXException.asDataXException(DBUtilErrorCode.WRITE_DATA_ERROR, throwable);
@@ -533,31 +576,24 @@ public class SubYashanDBWriter extends CommonRdbmsWriter {
 
         private void closeStatement() {
             Statement stmt;
-            if(!freeQue.isEmpty() && (stmt = freeQue.poll().getPstmt())!=null) {
-                DBUtil.closeDBResources(stmt, null);
+            while (!freeQue.isEmpty() && (stmt = freeQue.poll().getPstmt()) != null) {
+                DBUtil.closeDBResources(stmt);
             }
-            if(!recordsQue.isEmpty() && (stmt = recordsQue.poll().getPstmt())!=null) {
-                DBUtil.closeDBResources(stmt, null);
+            while (!recordsQue.isEmpty() && (stmt = recordsQue.poll().getPstmt()) != null) {
+                DBUtil.closeDBResources(stmt);
             }
-            if(!readyQue.isEmpty() && (stmt = readyQue.poll().getPstmt())!=null) {
-                DBUtil.closeDBResources(stmt, null);
+            while (!readyQue.isEmpty() && (stmt = readyQue.poll().getPstmt()) != null) {
+                DBUtil.closeDBResources(stmt);
             }
-            LOG.info("### close statements succeed.");
+            LOG.info("### all statements close succeed.");
         }
 
         private void waitBinderShutdown() throws InterruptedException {
             executor.shutdown();
-            if (!executor.awaitTermination(WAIT_TIMEOUT, TimeUnit.SECONDS)) {
-                LOG.warn("Binder线程池关闭超时");
-                executor.shutdownNow();
-                if (!executor.awaitTermination(WAIT_TIMEOUT, TimeUnit.SECONDS)) {
-                    LOG.error("Binder线程池强制关闭失败");
-                } else {
-                    LOG.warn("Binder线程池强制关闭成功");
-                }
-            } else {
-                LOG.info("Binder线程池关闭成功");
+            while (!executor.awaitTermination(WAIT_TIMEOUT, TimeUnit.SECONDS)) {
+                LOG.error("Binder线程池关闭等待中");
             }
+            LOG.info("Binder线程池关闭成功");
         }
 
         private void calcWriteRecordSql() {
@@ -573,13 +609,6 @@ public class SubYashanDBWriter extends CommonRdbmsWriter {
                         dataBaseType, forceUseUpdate, distributeKeys);
                 writeRecordSql = String.format(INSERT_OR_REPLACE_TEMPLATE, this.table);
             }
-        }
-    }
-
-    public static class Job extends CommonRdbmsWriter.Job {
-
-        public Job(DataBaseType dataBaseType) {
-            super(dataBaseType);
         }
     }
 }

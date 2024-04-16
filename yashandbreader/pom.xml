@@ -58,8 +58,7 @@
         <dependency>
             <groupId>com.yashandb.jdbc</groupId>
             <artifactId>yashandb-jdbc</artifactId>
-            <version>1.5-SNAPSHOT</version>
-            <scope>compile</scope>
+            <version>1.6.0</version>
         </dependency>
     </dependencies>
     <build>

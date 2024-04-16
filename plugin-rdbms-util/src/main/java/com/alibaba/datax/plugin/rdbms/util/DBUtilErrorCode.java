@@ -67,6 +67,12 @@ public enum DBUtilErrorCode implements ErrorCode {
     WRITE_DATA_ERROR("DBUtilErrorCode-05", "往您配置的写入表中写入数据时失败."),
     NO_INSERT_PRIVILEGE("DBUtilErrorCode-11", "数据库没有写权限，请联系DBA"),
     NO_DELETE_PRIVILEGE("DBUtilErrorCode-16", "数据库没有DELETE权限，请联系DBA"),
+    YASHANDB_HINT_ERROR("YashanDBReader-00", "您的 Hint 配置出错."),
+    YASHANDB_PSTMT_INIT_FAILED("YashanDBWriter-00", "PreparedStatement 初始化失败"),
+    YASHANDB_SUB_THREAD_ERR("YashanDBWriter-01", "子线程异常退出"),
+    YASHANDB_DETECT_DEPLOY_ARCH_FAILED("YashanDBWriter-02", "数据库部署形态（是否为分布式）感知失败"),
+    YASHANDB_DETECT_DIST_TABLE_TYPE_FAILED("YashanDBWriter-03", "分布表类型（partition/distribute）感知失败"),
+    YASHANDB_ILLEGAL_PARAMETER_ERR("YashanDBWriter-04", "参数值非法"),
     ;
 
     private final String code;

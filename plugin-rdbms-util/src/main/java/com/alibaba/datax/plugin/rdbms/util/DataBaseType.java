@@ -10,6 +10,7 @@ import java.util.regex.Pattern;
  * <p/>
  */
 public enum DataBaseType {
+    YashanDB("yasdb", "com.yashandb.jdbc.Driver"),
     MySql("mysql", "com.mysql.jdbc.Driver"),
     Tddl("mysql", "com.mysql.jdbc.Driver"),
     DRDS("drds", "com.mysql.jdbc.Driver"),
@@ -57,6 +58,7 @@ public enum DataBaseType {
                 }
                 break;
             case Oracle:
+            case YashanDB:
                 break;
             case SQLServer:
                 break;
@@ -114,6 +116,7 @@ public enum DataBaseType {
                 }
                 break;
             case Oracle:
+            case YashanDB:
                 break;
             case SQLServer:
                 break;
@@ -156,6 +159,7 @@ public enum DataBaseType {
         switch (this) {
             case MySql:
             case Oracle:
+            case YashanDB:
                 if (splitPk.length() >= 2 && splitPk.startsWith("`") && splitPk.endsWith("`")) {
                     result = splitPk.substring(1, splitPk.length() - 1).toLowerCase();
                 }
@@ -188,6 +192,7 @@ public enum DataBaseType {
                 result = "`" + columnName.replace("`", "``") + "`";
                 break;
             case Oracle:
+            case YashanDB:
                 break;
             case SQLServer:
                 result = "[" + columnName + "]";
@@ -214,6 +219,7 @@ public enum DataBaseType {
                 result = "`" + tableName.replace("`", "``") + "`";
                 break;
             case Oracle:
+            case YashanDB:
                 break;
             case SQLServer:
                 break;

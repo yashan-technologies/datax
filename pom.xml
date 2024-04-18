@@ -38,7 +38,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <maven.compiler.encoding>UTF-8</maven.compiler.encoding>
-        <mysql.driver.version>5.1.47</mysql.driver.version>
+        <mysql.driver.version>8.0.28</mysql.driver.version>
     </properties>
 
     <modules>
@@ -80,6 +80,8 @@
         <module>loghubreader</module>
         <module>datahubreader</module>
         <module>starrocksreader</module>
+        <module>yashandbreader</module>
+
         <module>sybasereader</module>
         <module>dorisreader</module>
         <!-- writer -->
@@ -125,11 +127,14 @@
         <module>doriswriter</module>
         <module>selectdbwriter</module>
         <module>adbmysqlwriter</module>
+        <module>yashandbwriter</module>
+
         <module>sybasewriter</module>
         <module>neo4jwriter</module>
         <!-- common support module -->
         <module>plugin-rdbms-util</module>
         <module>plugin-unstructured-storage-util</module>
+
         <module>gaussdbreader</module>
         <module>gaussdbwriter</module>
         <module>datax-example</module>
@@ -274,6 +279,7 @@
         <plugins>
             <plugin>
                 <artifactId>maven-assembly-plugin</artifactId>
+                <version>2.2-beta-5</version>
                 <configuration>
                     <finalName>datax</finalName>
                     <descriptors>

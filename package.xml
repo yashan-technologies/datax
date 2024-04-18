@@ -237,6 +237,13 @@
             <outputDirectory>datax</outputDirectory>
         </fileSet>
         <fileSet>
+            <directory>yashandbreader/target/datax/</directory>
+            <includes>
+                <include>**/*.*</include>
+            </includes>
+            <outputDirectory>datax</outputDirectory>
+        </fileSet>
+        <fileSet>
             <directory>dorisreader/target/datax/</directory>
             <includes>
                 <include>**/*.*</include>
@@ -513,6 +520,13 @@
         </fileSet>
         <fileSet>
             <directory>selectdbwriter/target/datax/</directory>
+            <includes>
+                <include>**/*.*</include>
+            </includes>
+            <outputDirectory>datax</outputDirectory>
+        </fileSet>
+        <fileSet>
+            <directory>yashandbwriter/target/datax/</directory>
             <includes>
                 <include>**/*.*</include>
             </includes>

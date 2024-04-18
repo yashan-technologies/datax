@@ -16,6 +16,7 @@ import org.slf4j.LoggerFactory;
 import java.sql.Connection;
 import java.sql.Statement;
 import java.util.*;
+import java.util.stream.Collectors;
 
 public final class WriterUtil {
     private static final Logger LOG = LoggerFactory.getLogger(WriterUtil.class);
@@ -145,7 +146,56 @@ public final class WriterUtil {
         return writeDataSqlTemplate;
     }
 
-    public static String onDuplicateKeyUpdateString(List<String> columnHolders){
+    private static String getYashanDBWriteTemplate(List<String> columnHolders, List<String> valueHolders, String writeMode, List<String> distributeKeys) {
+        String writeDataSqlTemplate;
+        if (writeMode.trim().toLowerCase().startsWith("update")) {
+            writeDataSqlTemplate = new StringBuilder()
+                    .append("INSERT INTO %s (").append(StringUtils.join(columnHolders, ","))
+                    .append(") VALUES(").append(StringUtils.join(valueHolders, ","))
+                    .append(")")
+                    .append(onDuplicateKeyYashanDBUpdateString(columnHolders, distributeKeys))
+                    .toString();
+        } else if (writeMode.trim().toLowerCase().startsWith("insert")) {
+            writeDataSqlTemplate = new StringBuilder().append(writeMode)
+                    .append(" INTO %s (").append(StringUtils.join(columnHolders, ","))
+                    .append(") VALUES(").append(StringUtils.join(valueHolders, ","))
+                    .append(")").toString();
+        } else if (writeMode.trim().toLowerCase().startsWith("bulkinsert")) {
+            writeDataSqlTemplate = new StringBuilder()
+                    .append("INSERT /*+bulkload*/ INTO %s (").append(StringUtils.join(columnHolders, ","))
+                    .append(") VALUES(").append(StringUtils.join(valueHolders, ","))
+                    .append(")").toString();
+        } else if (writeMode.trim().toLowerCase().startsWith("bulkupsert")) {
+            writeDataSqlTemplate = new StringBuilder()
+                    .append("INSERT /*+bulkload deduplicate*/ INTO %s (").append(StringUtils.join(columnHolders, ","))
+                    .append(") VALUES(").append(StringUtils.join(valueHolders, ","))
+                    .append(")").toString();
+        } else {
+            throw DataXException.asDataXException(DBUtilErrorCode.ILLEGAL_VALUE,
+                    String.format("您所配置的 writeMode:%s 错误. 因为 YashanDBWriter 目前仅支持 replace, update, bulkinsert 或 bulkupsert 四种方式. 请检查您的配置并作出修改.", writeMode));
+        }
+        return writeDataSqlTemplate;
+    }
+
+    public static String getWriteTemplate(List<String> columnHolders, List<String> valueHolders, String writeMode, DataBaseType dataBaseType, boolean forceUseUpdate, List<String> distributeKeys) {
+
+        if (dataBaseType == DataBaseType.YashanDB) {
+            return getYashanDBWriteTemplate(columnHolders, valueHolders, writeMode, distributeKeys);
+        }
+
+        boolean isWriteModeLegal = writeMode.trim().toLowerCase().startsWith("insert")
+                || writeMode.trim().toLowerCase().startsWith("replace")
+                || writeMode.trim().toLowerCase().startsWith("update");
+
+        if (!isWriteModeLegal) {
+            throw DataXException.asDataXException(DBUtilErrorCode.ILLEGAL_VALUE,
+                    String.format("您所配置的 writeMode:%s 错误. 因为DataX 目前仅支持replace,update 或 insert 方式. 请检查您的配置并作出修改.", writeMode));
+        } else {
+            return getWriteTemplate(columnHolders, valueHolders, writeMode, dataBaseType, forceUseUpdate);
+        }
+    }
+
+    public static String onDuplicateKeyUpdateString(List<String> columnHolders) {
         if (columnHolders == null || columnHolders.size() < 1) {
             return "";
         }
@@ -165,6 +215,48 @@ public final class WriterUtil {
         }
 
         return sb.toString();
+    }
+
+    public static String onDuplicateKeyYashanDBUpdateString(List<String> columnHolders, List<String> distributeKeys) {
+        if (columnHolders == null || columnHolders.size() < 1) {
+            return "";
+        }
+        if (Objects.isNull(distributeKeys)) {
+            distributeKeys = new ArrayList<>();
+        }
+        // TODO: if columnHolders.size()==distributeKeys.size(), should throw exception
+        StringBuilder sb = new StringBuilder();
+        sb.append(" ON DUPLICATE KEY UPDATE ");
+        boolean first = true;
+        for (String column : columnHolders) {
+            if (distributeKeys.contains(column)) {
+                continue;
+            }
+            if (column.startsWith("\"") && column.endsWith("\"")) {
+                if (distributeKeys.contains(column.substring(1, column.length() - 1))) {
+                    continue;
+                }
+            }
+            if (!first) {
+                sb.append(",");
+            } else {
+                first = false;
+            }
+            sb.append(column);
+            sb.append("=");
+            sb.append("?");
+        }
+
+        return sb.toString();
+    }
+
+    public static void main(String[] args) {
+        ArrayList<String> strings = new ArrayList<>();
+        strings.add("11");
+        strings.add("22");
+        strings.add("33");
+
+        System.out.println(onDuplicateKeyUpdateString(strings));
     }
 
     public static void preCheckPrePareSQL(Configuration originalConfig, DataBaseType type) {

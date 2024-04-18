@@ -218,6 +218,9 @@ public final class DBUtil {
     public static boolean checkInsertPrivilege(DataBaseType dataBaseType, String jdbcURL, String userName, String password, List<String> tableList) {
         Connection connection = connect(dataBaseType, jdbcURL, userName, password);
         String insertTemplate = "insert into %s(select * from %s where 1 = 2)";
+        if(dataBaseType==DataBaseType.YashanDB) {
+            insertTemplate = "insert into %s(select * from %s limit 0)";
+        }
 
         boolean hasInsertPrivilege = true;
         Statement insertStmt = null;
@@ -473,6 +476,14 @@ public final class DBUtil {
             throw new IllegalStateException(e);
         }
     }
+    public static void closeDBResources(Connection conn) {
+        if (null != conn) {
+            try {
+                conn.close();
+            } catch (SQLException unused) {
+            }
+        }
+    }
 
     public static void closeDBResources(ResultSet rs, Statement stmt,
                                         Connection conn) {
@@ -501,6 +512,9 @@ public final class DBUtil {
     public static void closeDBResources(Statement stmt, Connection conn) {
         closeDBResources(null, stmt, conn);
     }
+    public static void closeDBResources(Statement stmt) {
+        closeDBResources(null, stmt, null);
+    }
 
     public static List<String> getTableColumns(DataBaseType dataBaseType,
                                                String jdbcUrl, String user, String pass, String tableName) {
@@ -517,6 +531,11 @@ public final class DBUtil {
             statement = conn.createStatement();
             queryColumnSql = String.format("select * from %s where 1=2",
                     tableName);
+            if(dataBaseType==DataBaseType.YashanDB) {
+                queryColumnSql = String.format("select * from %s limit 0",
+                        tableName);
+            }
+//            LOG.info("### getTableColumnsByConn:queryColumnSql::{}", queryColumnSql);
             rs = statement.executeQuery(queryColumnSql);
             ResultSetMetaData rsMetaData = rs.getMetaData();
             for (int i = 0, len = rsMetaData.getColumnCount(); i < len; i++) {
@@ -560,8 +579,13 @@ public final class DBUtil {
                 new ArrayList<String>());
         try {
             statement = conn.createStatement();
+            String whereClause = " where 1=2";
+            if (conn.getMetaData().getURL().startsWith("jdbc:yasdb")) {
+                whereClause = " limit 0";
+            }
+
             String queryColumnSql = "select " + column + " from " + tableName
-                    + " where 1=2";
+                    + whereClause;
 
             rs = statement.executeQuery(queryColumnSql);
             ResultSetMetaData rsMetaData = rs.getMetaData();
@@ -705,6 +729,7 @@ public final class DBUtil {
         List<String> sessionConfig = null;
         switch (databaseType) {
             case Oracle:
+            case YashanDB:
                 sessionConfig = config.getList(Key.SESSION,
                         new ArrayList<String>(), String.class);
                 DBUtil.doDealWithSessionConfig(conn, sessionConfig, message);

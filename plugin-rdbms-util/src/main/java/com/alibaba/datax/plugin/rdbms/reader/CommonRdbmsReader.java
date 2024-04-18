@@ -13,6 +13,8 @@ import com.alibaba.datax.common.plugin.TaskPluginCollector;
 import com.alibaba.datax.common.statistics.PerfRecord;
 import com.alibaba.datax.common.statistics.PerfTrace;
 import com.alibaba.datax.common.util.Configuration;
+import com.alibaba.datax.plugin.rdbms.OracleTypes;
+import com.alibaba.datax.plugin.rdbms.YasTypes;
 import com.alibaba.datax.plugin.rdbms.reader.util.OriginalConfPretreatmentUtil;
 import com.alibaba.datax.plugin.rdbms.reader.util.PreCheckTask;
 import com.alibaba.datax.plugin.rdbms.reader.util.ReaderSplitUtil;
@@ -33,6 +35,7 @@ import java.sql.ResultSetMetaData;
 import java.sql.Types;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -130,6 +133,70 @@ public class CommonRdbmsReader {
 
         // 作为日志显示信息时，需要附带的通用信息。比如信息所对应的数据库连接等信息，针对哪个表做的操作
         private String basicMsg;
+
+        public DataBaseType getDataBaseType() {
+            return dataBaseType;
+        }
+
+        public void setDataBaseType(DataBaseType dataBaseType) {
+            this.dataBaseType = dataBaseType;
+        }
+
+        public int getTaskGroupId() {
+            return taskGroupId;
+        }
+
+        public void setTaskGroupId(int taskGroupId) {
+            this.taskGroupId = taskGroupId;
+        }
+
+        public int getTaskId() {
+            return taskId;
+        }
+
+        public void setTaskId(int taskId) {
+            this.taskId = taskId;
+        }
+
+        public String getUsername() {
+            return username;
+        }
+
+        public void setUsername(String username) {
+            this.username = username;
+        }
+
+        public String getPassword() {
+            return password;
+        }
+
+        public void setPassword(String password) {
+            this.password = password;
+        }
+
+        public String getJdbcUrl() {
+            return jdbcUrl;
+        }
+
+        public void setJdbcUrl(String jdbcUrl) {
+            this.jdbcUrl = jdbcUrl;
+        }
+
+        public String getMandatoryEncoding() {
+            return mandatoryEncoding;
+        }
+
+        public void setMandatoryEncoding(String mandatoryEncoding) {
+            this.mandatoryEncoding = mandatoryEncoding;
+        }
+
+        public String getBasicMsg() {
+            return basicMsg;
+        }
+
+        public void setBasicMsg(String basicMsg) {
+            this.basicMsg = basicMsg;
+        }
 
         public Task(DataBaseType dataBaseType) {
             this(dataBaseType, -1, -1);
@@ -238,109 +305,128 @@ public class CommonRdbmsReader {
             recordSender.sendToWriter(record);
             return record;
         }
-        protected Record buildRecord(RecordSender recordSender,ResultSet rs, ResultSetMetaData metaData, int columnNumber, String mandatoryEncoding,
-        		TaskPluginCollector taskPluginCollector) {
-        	Record record = recordSender.createRecord();
 
+        protected Record buildRecord(RecordSender recordSender, ResultSet rs, ResultSetMetaData metaData, int columnNumber, String mandatoryEncoding,
+                                     TaskPluginCollector taskPluginCollector) {
+            Record record = recordSender.createRecord();
+            HashSet<Integer> set = new HashSet<>(); // just debug
             try {
                 for (int i = 1; i <= columnNumber; i++) {
-                    switch (metaData.getColumnType(i)) {
+                    int columnType = metaData.getColumnType(i);
+                    set.add(columnType);
+                    switch (columnType) {
+                        case Types.CHAR:
+                        case Types.NCHAR:
+                        case Types.VARCHAR:
+                        case Types.LONGVARCHAR:
+                        case Types.NVARCHAR:
+                        case Types.LONGNVARCHAR:
+                        case Types.SQLXML:
+                            String rawData;
+                            if (StringUtils.isBlank(mandatoryEncoding)) {
+                                rawData = rs.getString(i);
+                            } else {
+                                rawData = new String((rs.getBytes(i) == null ? EMPTY_CHAR_ARRAY :
+                                        rs.getBytes(i)), mandatoryEncoding);
+                            }
+                            record.addColumn(new StringColumn(rawData));
+                            break;
 
-                    case Types.CHAR:
-                    case Types.NCHAR:
-                    case Types.VARCHAR:
-                    case Types.LONGVARCHAR:
-                    case Types.NVARCHAR:
-                    case Types.LONGNVARCHAR:
-                        String rawData;
-                        if(StringUtils.isBlank(mandatoryEncoding)){
-                            rawData = rs.getString(i);
-                        }else{
-                            rawData = new String((rs.getBytes(i) == null ? EMPTY_CHAR_ARRAY : 
-                                rs.getBytes(i)), mandatoryEncoding);
-                        }
-                        record.addColumn(new StringColumn(rawData));
-                        break;
+                        case Types.CLOB:
+                        case Types.NCLOB:
+                        case OracleTypes.INTERVALYM:
+                        case OracleTypes.INTERVALDS:
+                        case YasTypes.JSON:
+                        case YasTypes.YM_INTERVAL:
+                        case YasTypes.DS_INTERVAL:
+                        case Types.ROWID:
+                            record.addColumn(new StringColumn(rs.getString(i)));
+                            break;
 
-                    case Types.CLOB:
-                    case Types.NCLOB:
-                        record.addColumn(new StringColumn(rs.getString(i)));
-                        break;
+                        case Types.SMALLINT:
+                        case Types.TINYINT:
+                        case Types.INTEGER:
+                        case Types.BIGINT:
+                            record.addColumn(new LongColumn(rs.getString(i)));
+                            break;
 
-                    case Types.SMALLINT:
-                    case Types.TINYINT:
-                    case Types.INTEGER:
-                    case Types.BIGINT:
-                        record.addColumn(new LongColumn(rs.getString(i)));
-                        break;
+                        case Types.NUMERIC:
+                        case Types.DECIMAL:
+                            record.addColumn(new DoubleColumn(rs.getString(i)));
+                            break;
 
-                    case Types.NUMERIC:
-                    case Types.DECIMAL:
-                        record.addColumn(new DoubleColumn(rs.getString(i)));
-                        break;
+                        case Types.FLOAT:
+                        case Types.REAL:
+                        case Types.DOUBLE:
+                        case OracleTypes.BINARY_DOUBLE:
+                        case OracleTypes.BINARY_FLOAT:
+                            record.addColumn(new DoubleColumn(rs.getString(i)));
+                            break;
 
-                    case Types.FLOAT:
-                    case Types.REAL:
-                    case Types.DOUBLE:
-                        record.addColumn(new DoubleColumn(rs.getString(i)));
-                        break;
+                        case Types.TIME:
+                            record.addColumn(new DateColumn(rs.getTime(i)));
+                            break;
 
-                    case Types.TIME:
-                        record.addColumn(new DateColumn(rs.getTime(i)));
-                        break;
+                        // for mysql bug, see http://bugs.mysql.com/bug.php?id=35115
+                        case Types.DATE:
+                            if (metaData.getColumnTypeName(i).equalsIgnoreCase("year")) {
+                                record.addColumn(new LongColumn(rs.getInt(i)));
+                            } else {
+                                record.addColumn(new DateColumn(rs.getDate(i)));
+                            }
+                            break;
 
-                    // for mysql bug, see http://bugs.mysql.com/bug.php?id=35115
-                    case Types.DATE:
-                        if (metaData.getColumnTypeName(i).equalsIgnoreCase("year")) {
-                            record.addColumn(new LongColumn(rs.getInt(i)));
-                        } else {
-                            record.addColumn(new DateColumn(rs.getDate(i)));
-                        }
-                        break;
+                        case Types.TIMESTAMP:
+                            record.addColumn(new DateColumn(rs.getTimestamp(i)));
+                            break;
 
-                    case Types.TIMESTAMP:
-                        record.addColumn(new DateColumn(rs.getTimestamp(i)));
-                        break;
+                        case Types.BINARY:
+                        case Types.VARBINARY:
+                        case Types.BLOB:
+                        case Types.LONGVARBINARY:
+                            record.addColumn(new BytesColumn(rs.getBytes(i)));
+                            break;
 
-                    case Types.BINARY:
-                    case Types.VARBINARY:
-                    case Types.BLOB:
-                    case Types.LONGVARBINARY:
-                        record.addColumn(new BytesColumn(rs.getBytes(i)));
-                        break;
+                        // warn: bit(1) -> Types.BIT 可使用BoolColumn
+                        // warn: bit(>1) -> Types.VARBINARY 可使用BytesColumn
+                        case Types.BOOLEAN:
+                            record.addColumn(new BoolColumn(rs.getBoolean(i)));
+                            break;
+                        case Types.BIT:
+                            if (rs.getMetaData().getColumnDisplaySize(i) == 1) // todo: is this ok?
+                                record.addColumn(new BoolColumn(rs.getBoolean(i)));
+                            else {
+                                record.addColumn(new LongColumn(rs.getLong(i)));
+                            }
+                            break;
 
-                    // warn: bit(1) -> Types.BIT 可使用BoolColumn
-                    // warn: bit(>1) -> Types.VARBINARY 可使用BytesColumn
-                    case Types.BOOLEAN:
-                    case Types.BIT:
-                        record.addColumn(new BoolColumn(rs.getBoolean(i)));
-                        break;
+                        case Types.NULL:
+                            String stringData = null;
+                            if (rs.getObject(i) != null) {
+                                stringData = rs.getObject(i).toString();
+                            }
+                            record.addColumn(new StringColumn(stringData));
+                            break;
 
-                    case Types.NULL:
-                        String stringData = null;
-                        if(rs.getObject(i) != null) {
-                            stringData = rs.getObject(i).toString();
-                        }
-                        record.addColumn(new StringColumn(stringData));
-                        break;
-
-                    default:
-                        throw DataXException
-                                .asDataXException(
-                                        DBUtilErrorCode.UNSUPPORTED_TYPE,
-                                        String.format(
-                                                "您的配置文件中的列配置信息有误. 因为DataX 不支持数据库读取这种字段类型. 字段名:[%s], 字段名称:[%s], 字段Java类型:[%s]. 请尝试使用数据库函数将其转换datax支持的类型 或者不同步该字段 .",
-                                                metaData.getColumnName(i),
-                                                metaData.getColumnType(i),
-                                                metaData.getColumnClassName(i)));
+                        default:
+                            throw DataXException
+                                    .asDataXException(
+                                            DBUtilErrorCode.UNSUPPORTED_TYPE,
+                                            String.format(
+                                                    "您的配置文件中的列配置信息有误. 因为DataX 不支持数据库读取这种字段类型. 字段名:[%s], 字段名称:[%s], 字段Java类型:[%s]. 请尝试使用数据库函数将其转换datax支持的类型 或者不同步该字段 .",
+                                                    metaData.getColumnName(i),
+                                                    metaData.getColumnType(i),
+                                                    metaData.getColumnClassName(i)));
                     }
                 }
             } catch (Exception e) {
+                LOG.info("### catch dirty record # Reader::DataType Set:: {}", set);
                 if (IS_DEBUG) {
                     LOG.debug("read data " + record.toString()
                             + " occur exception:", e);
                 }
                 //TODO 这里识别为脏数据靠谱吗？
+                LOG.error(e.getMessage());
                 taskPluginCollector.collectDirtyRecord(record, e);
                 if (e instanceof DataXException) {
                     throw (DataXException) e;

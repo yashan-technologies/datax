@@ -64,6 +64,7 @@ public class YashanRdbmsDBWriter extends CommonRdbmsWriter {
                 LOG.info("### Writer started!");
                 int batchCnt = 0;
                 StmtData stmtData = null;
+                long sumCostTime = 0;
                 while (Boolean.FALSE.equals(task.isExit())) {
                     try {
                         if ((stmtData = task.getFromReadyQue()) == null) {
@@ -71,6 +72,8 @@ public class YashanRdbmsDBWriter extends CommonRdbmsWriter {
                             continue;
                         }
                         //do batch insert
+                        long currentTimeMillis = System.currentTimeMillis();
+                        LOG.info("### yashan executeBatch started! the currentTime = {}", currentTimeMillis);
                         stmtData.getPstmt().executeBatch(); // 容错失败时，抛出 SQLException
                         dealWithFailedRecord(stmtData, task.getTaskPluginCollector());
                         batchCnt++;
@@ -78,6 +81,9 @@ public class YashanRdbmsDBWriter extends CommonRdbmsWriter {
                             batchCnt = 0;
                             conn.commit(); // 容错失败时，抛出 SQLException
                         }
+                        long costTime = System.currentTimeMillis() - currentTimeMillis;
+                        sumCostTime += costTime;
+                        LOG.info("### yashan executeBatch end! the cost time = {},the size = {}, the sumCostTime = {}", costTime, stmtData.getWriteBuffer().size(), sumCostTime);
                     } catch (SQLException | InterruptedException e) {
                         task.throwable = e;
                         throw DataXException.asDataXException(

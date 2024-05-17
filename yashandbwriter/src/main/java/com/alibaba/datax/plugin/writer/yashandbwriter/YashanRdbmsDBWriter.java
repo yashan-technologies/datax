@@ -32,6 +32,8 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingDeque;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -175,8 +177,8 @@ public class YashanRdbmsDBWriter extends CommonRdbmsWriter {
         private int dkCounts = 0;
         private int batchesPerTxn;
         private int binderThreadNum;
-        private final ConcurrentLinkedQueue<StmtData> readyQue = new ConcurrentLinkedQueue<>();
-        private final ConcurrentLinkedQueue<StmtData> recordsQue = new ConcurrentLinkedQueue<>();
+        private final BlockingQueue<StmtData> readyQue = new LinkedBlockingQueue<>();
+        private final BlockingQueue<StmtData> recordsQue = new LinkedBlockingQueue<>();
         private BlockingQueue<StmtData> freeQue;
         private static final int WAIT_TIMEOUT = 30 * 1000;
         private static final int DETECT_INTERVAL = 1000;
@@ -200,7 +202,7 @@ public class YashanRdbmsDBWriter extends CommonRdbmsWriter {
         private StmtData getFromReadyQue() throws InterruptedException {
             StmtData stmtData;
             long endTime = System.currentTimeMillis() + CAS_WAIT_TIME;
-            while ((stmtData = this.readyQue.poll()) == null && !isExit) {
+            while ((stmtData = this.readyQue.poll(Constant.TIMEOUT, TimeUnit.MILLISECONDS)) == null && !isExit) {
                 if (System.currentTimeMillis() > endTime) {
                     readyQueCounts++;
                     if (readyQueCounts % DETECT_INTERVAL == 0) {
@@ -208,7 +210,6 @@ public class YashanRdbmsDBWriter extends CommonRdbmsWriter {
                     }
                     endTime = System.currentTimeMillis() + CAS_WAIT_TIME;
                 }
-                Thread.sleep(1000);
             }
             return stmtData;
         }
@@ -220,14 +221,13 @@ public class YashanRdbmsDBWriter extends CommonRdbmsWriter {
         private StmtData getFromRecordsQue() throws InterruptedException {
             StmtData stmtData;
             long endTime = System.currentTimeMillis() + CAS_WAIT_TIME;
-            while ((stmtData = this.recordsQue.poll()) == null && !isExit) {
+            while ((stmtData = this.recordsQue.poll(Constant.TIMEOUT, TimeUnit.MILLISECONDS)) == null && !isExit) {
                 if (System.currentTimeMillis() > endTime) {
                     if (recordsQueCounts.addAndGet(1) % DETECT_INTERVAL == 0) {
                         LOG.info("### Detected Binder idle time {} s, Reader possibly busy.", recordsQueCounts.get() * CAS_WAIT_TIME / binderThreadNum / 1000);
                     }
                     endTime = System.currentTimeMillis() + CAS_WAIT_TIME;
                 }
-                Thread.sleep(1000);
             }
             return stmtData;
         }

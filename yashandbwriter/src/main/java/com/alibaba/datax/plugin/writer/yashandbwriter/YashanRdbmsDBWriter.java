@@ -177,8 +177,8 @@ public class YashanRdbmsDBWriter extends CommonRdbmsWriter {
         private int dkCounts = 0;
         private int batchesPerTxn;
         private int binderThreadNum;
-        private final LinkedBlockingQueue<StmtData> readyQue = new LinkedBlockingQueue<>();
-        private final LinkedBlockingQueue<StmtData> recordsQue = new LinkedBlockingQueue<>();
+        private final BlockingQueue<StmtData> readyQue = new LinkedBlockingQueue<>();
+        private final BlockingQueue<StmtData> recordsQue = new LinkedBlockingQueue<>();
         private BlockingQueue<StmtData> freeQue;
         private static final int WAIT_TIMEOUT = 30 * 1000;
         private static final int DETECT_INTERVAL = 1000;

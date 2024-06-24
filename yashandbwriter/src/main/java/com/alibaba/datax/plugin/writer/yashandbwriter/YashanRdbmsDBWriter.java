@@ -75,7 +75,7 @@ public class YashanRdbmsDBWriter extends CommonRdbmsWriter {
                         }
                         //do batch insert
                         long currentTimeMillis = System.currentTimeMillis();
-                        LOG.info("### yashan executeBatch started! the currentTime = {}", currentTimeMillis);
+                        LOG.debug("### yashan executeBatch started! the currentTime = {}", currentTimeMillis);
                         stmtData.getPstmt().executeBatch(); // 容错失败时，抛出 SQLException
                         dealWithFailedRecord(stmtData, task.getTaskPluginCollector());
                         batchCnt++;
@@ -85,7 +85,7 @@ public class YashanRdbmsDBWriter extends CommonRdbmsWriter {
                         }
                         long costTime = System.currentTimeMillis() - currentTimeMillis;
                         sumCostTime += costTime;
-                        LOG.info("### yashan executeBatch end! the cost time = {},the size = {}, the sumCostTime = {}", costTime, stmtData.getWriteBuffer().size(), sumCostTime);
+                        LOG.debug("### yashan executeBatch end! the cost time = {},the size = {}, the sumCostTime = {}", costTime, stmtData.getWriteBuffer().size(), sumCostTime);
                     } catch (SQLException | InterruptedException e) {
                         task.throwable = e;
                         throw DataXException.asDataXException(
@@ -105,6 +105,7 @@ public class YashanRdbmsDBWriter extends CommonRdbmsWriter {
                                 DBUtilErrorCode.WRITE_DATA_ERROR, e);
                     }
                 }
+                LOG.info("### yashan getFromReadyQue timeout:{}",task.readyQueCounts*100);
                 LOG.info("### Writer finished!");
             }
 
@@ -201,14 +202,10 @@ public class YashanRdbmsDBWriter extends CommonRdbmsWriter {
 
         private StmtData getFromReadyQue() throws InterruptedException {
             StmtData stmtData;
-            long endTime = System.currentTimeMillis() + CAS_WAIT_TIME;
             while ((stmtData = this.readyQue.poll(Constant.TIMEOUT, TimeUnit.MILLISECONDS)) == null && !isExit) {
-                if (System.currentTimeMillis() > endTime) {
-                    readyQueCounts++;
-                    if (readyQueCounts % DETECT_INTERVAL == 0) {
-                        LOG.info("### Detected Writer idle time {} s, Binder possibly busy.", readyQueCounts * CAS_WAIT_TIME / 1000);
-                    }
-                    endTime = System.currentTimeMillis() + CAS_WAIT_TIME;
+                readyQueCounts++;
+                if (readyQueCounts % 100 == 0) {
+                    LOG.info("### Detected Writer idle time {} s, Binder possibly busy.", readyQueCounts * 10 / 1000);
                 }
             }
             return stmtData;
@@ -220,13 +217,9 @@ public class YashanRdbmsDBWriter extends CommonRdbmsWriter {
 
         private StmtData getFromRecordsQue() throws InterruptedException {
             StmtData stmtData;
-            long endTime = System.currentTimeMillis() + CAS_WAIT_TIME;
             while ((stmtData = this.recordsQue.poll(Constant.TIMEOUT, TimeUnit.MILLISECONDS)) == null && !isExit) {
-                if (System.currentTimeMillis() > endTime) {
-                    if (recordsQueCounts.addAndGet(1) % DETECT_INTERVAL == 0) {
-                        LOG.info("### Detected Binder idle time {} s, Reader possibly busy.", recordsQueCounts.get() * CAS_WAIT_TIME / binderThreadNum / 1000);
-                    }
-                    endTime = System.currentTimeMillis() + CAS_WAIT_TIME;
+                if (recordsQueCounts.addAndGet(1) % 100 == 0) {
+                    LOG.info("### Detected Binder idle time {} s, Reader possibly busy.", recordsQueCounts.get() * 10 / binderThreadNum / 1000);
                 }
             }
             return stmtData;
@@ -235,7 +228,7 @@ public class YashanRdbmsDBWriter extends CommonRdbmsWriter {
         public void addToFreeQue(StmtData stmtData) {
             try {
                 stmtData.clear();
-                while (!this.freeQue.offer(stmtData, 10, TimeUnit.MILLISECONDS) && Boolean.FALSE.equals(isExit)) {
+                while (!this.freeQue.offer(stmtData, Constant.TIMEOUT, TimeUnit.MILLISECONDS) && Boolean.FALSE.equals(isExit)) {
                     LOG.debug("### freeQue is full, maybe read from channel is too slow.");
                 }
             } catch (InterruptedException | SQLException e) {
@@ -245,15 +238,15 @@ public class YashanRdbmsDBWriter extends CommonRdbmsWriter {
 
         private StmtData getFromFreeQue() {
             StmtData stmtData;
-            long endTime = System.currentTimeMillis() + CAS_WAIT_TIME;
-            while ((stmtData = this.freeQue.poll()) == null && !isExit) {
-                if (System.currentTimeMillis() > endTime) {
+            try {
+                while ((stmtData = this.freeQue.poll(Constant.TIMEOUT, TimeUnit.MILLISECONDS)) == null && !isExit) {
                     freeQueCounts++;
-                    if (freeQueCounts % DETECT_INTERVAL == 0) {
-                        LOG.info("### Detected Reader idle time {} s, Writer possibly busy.", freeQueCounts * CAS_WAIT_TIME / 1000);
+                    if (freeQueCounts%100 == 0){
+                        LOG.info("### Detected Reader idle time {} s, Writer possibly busy.", freeQueCounts * 10 / 1000);
                     }
-                    endTime = System.currentTimeMillis() + CAS_WAIT_TIME;
                 }
+            } catch (InterruptedException e) {
+                throw new RuntimeException(e);
             }
             return stmtData;
         }

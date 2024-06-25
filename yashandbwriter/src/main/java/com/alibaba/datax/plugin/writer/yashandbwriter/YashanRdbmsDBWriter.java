@@ -105,7 +105,7 @@ public class YashanRdbmsDBWriter extends CommonRdbmsWriter {
                                 DBUtilErrorCode.WRITE_DATA_ERROR, e);
                     }
                 }
-                LOG.info("### yashan getFromReadyQue timeout:{}",task.readyQueCounts*Constant.TIMEOUT);
+                LOG.info("### yashan getFromReadyQue timeout:{}",task.readyQueCounts * Constant.TIMEOUT);
                 LOG.info("### Writer finished!");
             }
 
@@ -204,7 +204,7 @@ public class YashanRdbmsDBWriter extends CommonRdbmsWriter {
             StmtData stmtData;
             while ((stmtData = this.readyQue.poll(Constant.TIMEOUT, TimeUnit.MILLISECONDS)) == null && !isExit) {
                 readyQueCounts++;
-                if (readyQueCounts % 100 == 0) {
+                if (readyQueCounts % Constant.TIMEOUT_BATCH == 0) {
                     LOG.info("### Detected Writer idle time {} s, Binder possibly busy.", readyQueCounts * Constant.TIMEOUT / 1000);
                 }
             }
@@ -218,7 +218,7 @@ public class YashanRdbmsDBWriter extends CommonRdbmsWriter {
         private StmtData getFromRecordsQue() throws InterruptedException {
             StmtData stmtData;
             while ((stmtData = this.recordsQue.poll(Constant.TIMEOUT, TimeUnit.MILLISECONDS)) == null && !isExit) {
-                if (recordsQueCounts.addAndGet(1) % 100 == 0) {
+                if (recordsQueCounts.addAndGet(1) % Constant.TIMEOUT_BATCH == 0) {
                     LOG.info("### Detected Binder idle time {} s, Reader possibly busy.", recordsQueCounts.get() * Constant.TIMEOUT / binderThreadNum / 1000);
                 }
             }
@@ -241,7 +241,7 @@ public class YashanRdbmsDBWriter extends CommonRdbmsWriter {
             try {
                 while ((stmtData = this.freeQue.poll(Constant.TIMEOUT, TimeUnit.MILLISECONDS)) == null && !isExit) {
                     freeQueCounts++;
-                    if (freeQueCounts%100 == 0){
+                    if (freeQueCounts % Constant.TIMEOUT_BATCH == 0){
                         LOG.info("### Detected Reader idle time {} s, Writer possibly busy.", freeQueCounts * Constant.TIMEOUT / 1000);
                     }
                 }

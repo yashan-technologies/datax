@@ -11,7 +11,8 @@ public final class Constant {
     public static final int DEFAULT_BINDER_THREAD_NUM_VAL = 3;
     public final static String BATCHES_PER_TXN = "batchesPerTxn";
     public static final String BINDER_THREAD_NUM = "parallel.binder";
-    public static final long TIMEOUT = 3000;
+    public static final long TIMEOUT = 10;
+    public static final int TIMEOUT_BATCH = 100;
 
     public final static class WriteMode {
         public static final String INSERT = "insert";

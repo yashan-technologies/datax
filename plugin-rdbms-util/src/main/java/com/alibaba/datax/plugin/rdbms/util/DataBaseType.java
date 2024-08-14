@@ -10,6 +10,7 @@ import java.util.regex.Pattern;
  * <p/>
  */
 public enum DataBaseType {
+    // 这个类必须要加
     YashanDB("yasdb", "com.yashandb.jdbc.Driver"),
     MySql("mysql", "com.mysql.jdbc.Driver"),
     Tddl("mysql", "com.mysql.jdbc.Driver"),

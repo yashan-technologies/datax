@@ -218,6 +218,7 @@ public final class DBUtil {
     public static boolean checkInsertPrivilege(DataBaseType dataBaseType, String jdbcURL, String userName, String password, List<String> tableList) {
         Connection connection = connect(dataBaseType, jdbcURL, userName, password);
         String insertTemplate = "insert into %s(select * from %s where 1 = 2)";
+        // yashandb 1=2会全表扫描
         if(dataBaseType==DataBaseType.YashanDB) {
             insertTemplate = "insert into %s(select * from %s limit 0)";
         }
@@ -476,6 +477,7 @@ public final class DBUtil {
             throw new IllegalStateException(e);
         }
     }
+    // 可以删掉
     public static void closeDBResources(Connection conn) {
         if (null != conn) {
             try {
@@ -512,6 +514,7 @@ public final class DBUtil {
     public static void closeDBResources(Statement stmt, Connection conn) {
         closeDBResources(null, stmt, conn);
     }
+    // 可以删掉
     public static void closeDBResources(Statement stmt) {
         closeDBResources(null, stmt, null);
     }
@@ -531,6 +534,7 @@ public final class DBUtil {
             statement = conn.createStatement();
             queryColumnSql = String.format("select * from %s where 1=2",
                     tableName);
+            // yashandb 1=2会全表扫描
             if(dataBaseType==DataBaseType.YashanDB) {
                 queryColumnSql = String.format("select * from %s limit 0",
                         tableName);
@@ -580,6 +584,7 @@ public final class DBUtil {
         try {
             statement = conn.createStatement();
             String whereClause = " where 1=2";
+            // yashandb 1=2会全表扫描
             if (conn.getMetaData().getURL().startsWith("jdbc:yasdb")) {
                 whereClause = " limit 0";
             }
@@ -729,6 +734,7 @@ public final class DBUtil {
         List<String> sessionConfig = null;
         switch (databaseType) {
             case Oracle:
+                // 需要加，如果不加，需要包装一层处理
             case YashanDB:
                 sessionConfig = config.getList(Key.SESSION,
                         new ArrayList<String>(), String.class);

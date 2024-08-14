@@ -434,6 +434,7 @@ public class CommonRdbmsWriter {
                 case Types.NVARCHAR:
                 case Types.LONGNVARCHAR:
                 case Types.SQLXML:
+                    // 做一个子实现，可以移出到yashandb插件里面
                 case YasTypes.YM_INTERVAL:
                 case YasTypes.DS_INTERVAL:
                     preparedStatement.setString(columnIndex + 1, column

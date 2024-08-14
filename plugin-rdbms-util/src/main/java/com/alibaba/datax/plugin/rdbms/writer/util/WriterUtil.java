@@ -146,6 +146,7 @@ public final class WriterUtil {
         return writeDataSqlTemplate;
     }
 
+    // 需要看一下其他插件的实现方式，如何做到不侵入来实现sql模板的
     private static String getYashanDBWriteTemplate(List<String> columnHolders, List<String> valueHolders, String writeMode, List<String> distributeKeys) {
         String writeDataSqlTemplate;
         if (writeMode.trim().toLowerCase().startsWith("update")) {

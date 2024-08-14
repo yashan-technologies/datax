@@ -67,6 +67,7 @@ public enum DBUtilErrorCode implements ErrorCode {
     WRITE_DATA_ERROR("DBUtilErrorCode-05", "往您配置的写入表中写入数据时失败."),
     NO_INSERT_PRIVILEGE("DBUtilErrorCode-11", "数据库没有写权限，请联系DBA"),
     NO_DELETE_PRIVILEGE("DBUtilErrorCode-16", "数据库没有DELETE权限，请联系DBA"),
+    // 如果框架中的修改能限制到yashandb插件里面，这里也可以移到插件里面
     YASHANDB_HINT_ERROR("YashanDBReader-00", "您的 Hint 配置出错."),
     YASHANDB_PSTMT_INIT_FAILED("YashanDBWriter-00", "PreparedStatement 初始化失败"),
     YASHANDB_SUB_THREAD_ERR("YashanDBWriter-01", "子线程异常退出"),

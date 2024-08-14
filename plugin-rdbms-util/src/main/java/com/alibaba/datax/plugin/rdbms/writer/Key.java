@@ -40,5 +40,6 @@ public final class Key {
 
     public final static String DRYRUN = "dryRun";
 
+    // 常量，可以移到插件里
     public final static String DISTRIBUTE_KEY = "distributeKey";
 }

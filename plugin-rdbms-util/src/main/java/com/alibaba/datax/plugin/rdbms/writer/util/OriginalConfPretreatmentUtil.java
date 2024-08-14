@@ -150,6 +150,7 @@ public final class OriginalConfPretreatmentUtil {
 
     public static void dealWriteMode(Configuration originalConfig, DataBaseType dataBaseType) {
         List<String> columns = originalConfig.getList(Key.COLUMN, String.class);
+        // 适配yashandb分布式，因为分布式的分布健不能更新，比较复杂，需要评估一下是否能移出到yashandb插件里面
         List<String> distributeKeys = originalConfig.getList(Key.DISTRIBUTE_KEY, String.class);
 
         String jdbcUrl = originalConfig.getString(String.format("%s[0].%s",
@@ -169,6 +170,7 @@ public final class OriginalConfPretreatmentUtil {
             forceUseUpdate = true;
         }
 
+        // 也是适配yashandb分布式的分布健，能否在类上包一层或者从jdbc层面包一层？？？
         String writeDataSqlTemplate = WriterUtil.getWriteTemplate(columns, valueHolders, writeMode,dataBaseType, forceUseUpdate, distributeKeys);
 
         LOG.info("Write data [\n{}\n], which jdbcUrl like:[{}]", writeDataSqlTemplate, jdbcUrl);

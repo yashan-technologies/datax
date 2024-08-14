@@ -133,7 +133,7 @@ public class CommonRdbmsReader {
 
         // 作为日志显示信息时，需要附带的通用信息。比如信息所对应的数据库连接等信息，针对哪个表做的操作
         private String basicMsg;
-
+        // 要分析一下，评估是否可以删掉
         public DataBaseType getDataBaseType() {
             return dataBaseType;
         }
@@ -306,6 +306,7 @@ public class CommonRdbmsReader {
             return record;
         }
 
+        // 可以回写到yashandb插件里面，不改动这里
         protected Record buildRecord(RecordSender recordSender, ResultSet rs, ResultSetMetaData metaData, int columnNumber, String mandatoryEncoding,
                                      TaskPluginCollector taskPluginCollector) {
             Record record = recordSender.createRecord();

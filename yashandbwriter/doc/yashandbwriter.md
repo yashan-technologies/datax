@@ -239,6 +239,47 @@ YashanDBWriter 通过 DataX 框架获取 Reader 生成的协议数据，根据�
 
     * 默认值：1 <br />
 
+* **useFastLoader**
+
+    * 描述：是否使用fastLoader工具来进行数据写入，默认为false，即不使用fastLoader工具，如果设置为true,则原本的writeMode，batchSize，parallel.
+      binder，batchesPerTxn 这些参数就不再生效。<br />
+
+    * 必选：否 <br />
+
+    * 默认值：false <br />
+
+* **fastLoaderParam**
+
+    * 描述：fastLoader的参数，只有useFastLoader设置为true时这些参数才会生效。配置示例： <br />
+
+    ```
+    "fastLoaderParam":{
+        "mode":"BATCH",
+        "readerCount":2,
+        "senderCount":2,
+        "sendCountAtOnce":10000,
+        "commitCount":0,
+        "maxWaitLineCount":0,
+        "deduplicated":2
+    }
+    ```
+
+    * 必选：否 <br />
+
+    * 默认值：{}(空Object)。 <br />
+  
+    * 支持的所有子参数项说明如下：
+  
+| 子参数项             | 类型      | 默认值   | 说明                                                                                                                                                         |
+|------------------|---------|-------|------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| mode             | String  | BATCH | fastLoader的插入模式，BATCH和BASIC两个取值                                                                                                                            |
+| readerCount      | int     | 2     | 设置读取线程的个数，默认2个。                                                                                                                                            |
+| senderCount      | int     | 2     | 执行发送数据的线程的个数。                                                                                                                                              |
+| sendCountAtOnce  | int     | 10000 | 每次发送数据的行数。                                                                                                                                                 |
+| commitCount      | int     | 0     | 设置发送多少行提交一次事务，默认为0即中途不提交，执行插入完以后提交。值为0且表类型为LSC时表示设置bulkLoad属性。                                                                                             |
+| maxWaitLineCount | int     | 0     | 最大等待发送行数，值为0时表示不控制等待发送行数。                                                                                                                                  |
+| deduplicated     | boolean | false | 设置是否允许重复数据，默认为false。若设置为true，出现重复数据时会执行update操作。<br/>使用deduplicated属性（设置为true）必须符合如下要求，否则报错：<br/>* mode为batch。<br/>* 待导入数据的表类型为LSC表。<br/>* commitCount为0。  |
+
 ### 4.3 类型转换
 
 类似 YashanDBReader ，目前 YashanDBWriter 支持大部分 YashanDB 类型，但也存在部分个别类型没有支持的情况，请注意检查你的类型。
@@ -321,3 +362,14 @@ A: 可以配置临时表导入
 **Q: 日志中打印多个线程繁忙 `Xxx possibly busy.`，如何定位?**
 
 A: 结合插件的流程图，最上游的繁忙线程就是真正繁忙的线程。比如综合这两条日志 `Detected Binder idle time 259 s, Reader possibly busy.` `Detected Reader idle time 252 s, Writer possibly busy.`，可以得出，繁忙线程是 Writer 。
+
+***
+
+**Q: 数据导入后发现boolean类型的null值变成了false,bit(1)的null值变成了0?**
+
+A: 按datax的实现原理，数据从reader中取出来时，boolean和bit(1)用的是getBoolean接口，此时已经丢失了是否为null的信息，所以导入后null就变成了false和0。
+
+**Q: 数据导入后发现空blob变成了null?**
+
+A: 按datax的实现原理，blob写入时用的setBytes接口，该接口是不区分null和空数组的，都当成null来处理了，所以空blob导入后就变成了null。
+

@@ -2,16 +2,24 @@ package com.alibaba.datax.plugin.writer.yashandbwriter;
 
 import com.alibaba.datax.common.element.Column;
 import com.alibaba.datax.common.element.Record;
+import com.alibaba.datax.common.element.StringColumn;
 import com.alibaba.datax.common.exception.DataXException;
 import com.alibaba.datax.common.plugin.RecordReceiver;
 import com.alibaba.datax.common.plugin.TaskPluginCollector;
 import com.alibaba.datax.common.util.Configuration;
+import com.alibaba.datax.core.transport.record.DefaultRecord;
 import com.alibaba.datax.plugin.rdbms.YasTypes;
 import com.alibaba.datax.plugin.rdbms.util.DBUtil;
 import com.alibaba.datax.plugin.rdbms.util.DBUtilErrorCode;
 import com.alibaba.datax.plugin.rdbms.util.DataBaseType;
 import com.alibaba.datax.plugin.rdbms.writer.CommonRdbmsWriter;
 import com.alibaba.datax.plugin.rdbms.writer.util.WriterUtil;
+import com.yasdb.FastLoader;
+import com.yasdb.FastLoaderFactory;
+import com.yasdb.LoaderConstants;
+import com.yasdb.LoaderProgress;
+import com.yashandb.conf.HostSpec;
+import com.yashandb.jdbc.YasConnection;
 import com.yashandb.jdbc.YasStatement;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -27,6 +35,7 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -190,6 +199,9 @@ public class YashanRdbmsDBWriter extends CommonRdbmsWriter {
         private static final int CAS_WAIT_TIME = 3;
         private volatile Throwable throwable;
         private ExecutorService executor;
+
+        private boolean useFastLoader = false;
+        private Configuration fastLoaderParam;
         Map<Integer, Boolean> dkMap = new HashMap<>();
 
         public TaskPluginCollector getTaskPluginCollector() {
@@ -263,14 +275,21 @@ public class YashanRdbmsDBWriter extends CommonRdbmsWriter {
         public void init(Configuration writerSliceConfig) {
             super.init(writerSliceConfig);
             batchesPerTxn = writerSliceConfig.getInt(Constant.BATCHES_PER_TXN, Constant.DEFAULT_BATCHES_PER_TXN_VAL);
-
-            binderThreadNum = writerSliceConfig.getInt(Constant.BINDER_THREAD_NUM, Constant.DEFAULT_BINDER_THREAD_NUM_VAL);
-            if (binderThreadNum <= 0) {
-                throw DataXException.asDataXException(DBUtilErrorCode.YASHANDB_ILLEGAL_PARAMETER_ERR, String.format("parallel.binder 的值应该大于0，而这里是【%s】", binderThreadNum));
+            useFastLoader = writerSliceConfig.getBool("useFastLoader", false);
+            fastLoaderParam = writerSliceConfig.getConfiguration("fastLoaderParam");
+            if (fastLoaderParam == null) {
+                fastLoaderParam = Configuration.from("{}");
             }
-            distributeKeys = YashanDBDistributeKeyUtil.INSTANCE.getDistributeKeys(jdbcUrl, username, password, table);
-            executor = Executors.newFixedThreadPool(binderThreadNum);
-            freeQue = new ArrayBlockingQueue<>(binderThreadNum + 1);
+
+            if (!useFastLoader) {
+                distributeKeys = YashanDBDistributeKeyUtil.INSTANCE.getDistributeKeys(jdbcUrl, username, password, table);
+                binderThreadNum = writerSliceConfig.getInt(Constant.BINDER_THREAD_NUM, Constant.DEFAULT_BINDER_THREAD_NUM_VAL);
+                if (binderThreadNum <= 0) {
+                    throw DataXException.asDataXException(DBUtilErrorCode.YASHANDB_ILLEGAL_PARAMETER_ERR, String.format("parallel.binder 的值应该大于0，而这里是【%s】", binderThreadNum));
+                }
+                executor = Executors.newFixedThreadPool(binderThreadNum);
+                freeQue = new ArrayBlockingQueue<>(binderThreadNum + 1);
+            }
         }
 
         protected PreparedStatement fillPreparedStatement(PreparedStatement preparedStatement, List<Record> records) throws SQLException {
@@ -441,20 +460,29 @@ public class YashanRdbmsDBWriter extends CommonRdbmsWriter {
                     break;
 
                 case Types.BOOLEAN:
-                    preparedStatement.setBoolean(columnIndex + 1, column.asBoolean());
-                    if (Constant.WriteMode.UPDATE.equalsIgnoreCase(writeMode.trim()) && !isDistributeKey)
-                        preparedStatement.setBoolean(updateIndex, column.asBoolean());
+                    if (column.asBoolean() == null) {
+                        preparedStatement.setNull(columnIndex + 1, Types.BOOLEAN);
+                        if (Constant.WriteMode.UPDATE.equalsIgnoreCase(writeMode.trim()) && !isDistributeKey) {
+                            preparedStatement.setNull(updateIndex, Types.BOOLEAN);
+                        }
+                    } else {
+                        preparedStatement.setBoolean(columnIndex + 1, column.asBoolean());
+                        if (Constant.WriteMode.UPDATE.equalsIgnoreCase(writeMode.trim()) && !isDistributeKey) {
+                            preparedStatement.setBoolean(updateIndex, column.asBoolean());
+                        }
+                    }
                     break;
-
                 case Types.BIT:
                     if (column.getByteSize() == 1) {
                         preparedStatement.setBoolean(columnIndex + 1, column.asBoolean());
-                        if (Constant.WriteMode.UPDATE.equalsIgnoreCase(writeMode.trim()) && !isDistributeKey)
+                        if (Constant.WriteMode.UPDATE.equalsIgnoreCase(writeMode.trim()) && !isDistributeKey) {
                             preparedStatement.setBoolean(columnIndex + 1 + columnNumber, column.asBoolean());
+                        }
                     } else {
                         preparedStatement.setString(columnIndex + 1, column.asString());
-                        if (Constant.WriteMode.UPDATE.equalsIgnoreCase(writeMode.trim()) && !isDistributeKey)
+                        if (Constant.WriteMode.UPDATE.equalsIgnoreCase(writeMode.trim()) && !isDistributeKey) {
                             preparedStatement.setString(columnIndex + 1 + columnNumber, column.asString());
+                        }
                     }
                     break;
                 default:
@@ -474,8 +502,127 @@ public class YashanRdbmsDBWriter extends CommonRdbmsWriter {
             return preparedStatement;
         }
 
+
+        protected Object convertToValue(int columnIndex, Column column) throws SQLException {
+            java.util.Date utilDate;
+            int columnSqlType = this.resultSetMetaData.getMiddle().get(columnIndex);
+            switch (columnSqlType) {
+                case Types.CHAR:
+                case Types.NCHAR:
+                case Types.CLOB:
+                case Types.NCLOB:
+                case Types.VARCHAR:
+                case Types.LONGVARCHAR:
+                case Types.NVARCHAR:
+                case Types.LONGNVARCHAR:
+                case Types.SQLXML:
+                case Types.ROWID:
+                case YasTypes.JSON:
+                case YasTypes.YM_INTERVAL:
+                case YasTypes.DS_INTERVAL:
+                    return column.asString();
+                case Types.SMALLINT:
+                case Types.INTEGER:
+                case Types.BIGINT:
+                case Types.NUMERIC:
+                case Types.DECIMAL:
+                case Types.FLOAT:
+                case Types.REAL:
+                case Types.DOUBLE:
+                    String strValue = column.asString();
+                    if (emptyAsNull && "".equals(strValue)) {
+                        return null;
+                    } else {
+                        return strValue;
+                    }
+
+                case Types.TINYINT:
+                    Long longValue = column.asLong();
+                    if (null == longValue) {
+                        return null;
+                    } else {
+                        return longValue.toString();
+                    }
+                case Types.DATE:
+                    java.sql.Date sqlDate = null;
+                    try {
+                        utilDate = column.asDate();
+                    } catch (DataXException e) {
+                        throw new SQLException(String.format(
+                                "Date 类型转换错误：[%s]", column));
+                    }
+
+                    if (null != utilDate) {
+                        sqlDate = new java.sql.Date(utilDate.getTime());
+                    }
+                    return sqlDate;
+                case Types.TIME:
+                    java.sql.Time sqlTime = null;
+                    try {
+                        utilDate = column.asDate();
+                    } catch (DataXException e) {
+                        throw new SQLException(String.format(
+                                "TIME 类型转换错误：[%s]", column));
+                    }
+
+                    if (null != utilDate) {
+                        sqlTime = new java.sql.Time(utilDate.getTime());
+                    }
+                    return sqlTime;
+
+                case Types.TIMESTAMP:
+                    java.sql.Timestamp sqlTimestamp = null;
+                    try {
+                        utilDate = column.asDate();
+                    } catch (DataXException e) {
+                        throw new SQLException(String.format(
+                                "TIMESTAMP 类型转换错误：[%s]", column));
+                    }
+
+                    if (null != utilDate) {
+                        sqlTimestamp = new java.sql.Timestamp(
+                                utilDate.getTime());
+                    }
+                    return sqlTimestamp;
+                case Types.BINARY:
+                case Types.VARBINARY:
+                    return column.asBytes();
+                case Types.BLOB:
+                case Types.LONGVARBINARY:
+                    return column.asBytes();
+                case Types.BOOLEAN:
+                    return column.asBoolean();
+                case Types.BIT:
+                    if (column.getByteSize() == 1) {
+                        return column.asBoolean();
+                    } else {
+                        return column.asString();
+                    }
+                default:
+                    throw DataXException
+                            .asDataXException(
+                                    DBUtilErrorCode.UNSUPPORTED_TYPE,
+                                    String.format(
+                                            "您的配置文件中的列配置信息有误. 因为DataX 不支持数据库写入这种字段类型. 字段名:[%s], 字段类型:[%d], " +
+                                                    "字段Java类型:[%s]. 请修改表中该字段的类型或者不同步该字段.",
+                                            this.resultSetMetaData.getLeft()
+                                                    .get(columnIndex),
+                                            this.resultSetMetaData.getMiddle()
+                                                    .get(columnIndex),
+                                            this.resultSetMetaData.getRight()
+                                                    .get(columnIndex)));
+            }
+        }
+
         @Override
         public void startWriteWithConnection(RecordReceiver recordReceiver, TaskPluginCollector taskPluginCollector, Connection connection) {
+            if (useFastLoader) {
+                long time1 = System.currentTimeMillis();
+                startWriteWithFastLoader(recordReceiver,taskPluginCollector,connection);
+                long time2 = System.currentTimeMillis();
+                LOG.info("### Write With FastLoader end. total cost:{}.",time2-time1);
+                return;
+            }
             this.taskPluginCollector = taskPluginCollector;
 
             // 用于写入数据的时候的类型根据目的表字段类型转换
@@ -571,6 +718,165 @@ public class YashanRdbmsDBWriter extends CommonRdbmsWriter {
                 } catch (InterruptedException ignore) {
                 }
             }
+        }
+
+        public void startWriteWithFastLoader(RecordReceiver recordReceiver, TaskPluginCollector taskPluginCollector,
+                                              Connection connection) {
+            this.taskPluginCollector = taskPluginCollector;
+
+            // 用于写入数据的时候的类型根据目的表字段类型转换
+            this.resultSetMetaData = DBUtil.getColumnMetaData(connection,
+                    this.table, StringUtils.join(this.columns, ","));
+
+            FastLoader fastLoader = null;
+            try {
+                fastLoader = createFastLoader(connection);
+                fastLoader.execute();
+            } catch (SQLException e) {
+                LOG.error("createFastLoader error.{}", e.getMessage());
+                throw DataXException
+                        .asDataXException(
+                                DBUtilErrorCode.YASHANDB_SUB_THREAD_ERR,
+                                e);
+            }
+
+            Record record;
+            int listSize = getlistSize();
+
+            List<List<Object>>datas = new ArrayList<>(listSize);
+            while ((record = recordReceiver.getFromReader()) != null) {
+                if (record.getColumnNumber() != this.columnNumber) {
+                    // 源头读取字段列数与目的表字段写入列数不相等，直接报错
+                    throw DataXException
+                            .asDataXException(
+                                    DBUtilErrorCode.CONF_ERROR,
+                                    String.format(
+                                            "列配置信息有错误. 因为您配置的任务中，源头读取字段数:%s 与 目的表要写入的字段数:%s 不相等. 请检查您的配置并作出修改.",
+                                            record.getColumnNumber(),
+                                            this.columnNumber));
+                }
+
+                List<Object> values = new ArrayList<>(record.getColumnNumber());
+                for (int i = 0; i < record.getColumnNumber(); i++) {
+                    try{
+                        values.add(convertToValue(i, record.getColumn(i)));
+                    } catch (Exception e){
+                        throw DataXException.asDataXException( DBUtilErrorCode.YASHANDB_SUB_THREAD_ERR,e);
+                    }
+
+                }
+                datas.add(values);
+                if (datas.size() == listSize) {
+                    putDataToFastloader(fastLoader,datas);
+                }
+            }
+
+            if (!datas.isEmpty()) {
+                putDataToFastloader(fastLoader,datas);
+            }
+            LOG.info("finish and close fastloader");
+            try {
+                fastLoader.finish();
+            } catch (Exception e) {
+                throw DataXException.asDataXException( DBUtilErrorCode.YASHANDB_SUB_THREAD_ERR,e);
+            }
+
+            LOG.info("have been finished fastloader");
+            LoaderProgress progress = fastLoader.getProgress();
+            while (progress.getPercentage() < 100) {
+                try {
+                    Thread.sleep(500);
+                } catch (InterruptedException e) {
+                    LOG.warn("close fastloader time out", e);
+                }
+                LOG.info("fastloader progress:[total count:{}, error count:{}, inserted count:{}, percentage:{}]",
+                        progress.getTotalCount(), progress.getErrorCount(), progress.getInsertedCount(), progress.getPercentage());
+            }
+            if (progress.getErrorCount() > 0) {
+                String[] msgs = progress.getErrorMsg().toString().split("\n");
+                LOG.warn("fastloader result:[total count:{}, error count:{}]",
+                        progress.getTotalCount(), progress.getErrorCount());
+                Record defaultRecord = new DefaultRecord();
+                defaultRecord.addColumn(new StringColumn(""));
+                for (int i = 0; i < progress.getErrorCount(); i++) {
+                        taskPluginCollector.collectDirtyRecord(defaultRecord, msgs[i]);
+                }
+            }
+            try {
+                fastLoader.close(100000, TimeUnit.MILLISECONDS);
+            } catch (InterruptedException e) {
+                throw DataXException.asDataXException( DBUtilErrorCode.YASHANDB_SUB_THREAD_ERR,e);
+            }
+
+        }
+
+        private void putDataToFastloader( FastLoader fastLoader,List<List<Object>> datas) throws DataXException {
+
+            try {
+                while (!fastLoader.putData(datas)) {
+                    LOG.warn("fastLoader putData failed {}",datas.size());
+                    Thread.sleep(500);
+                }
+            } catch (Exception e) {
+                throw DataXException.asDataXException( DBUtilErrorCode.YASHANDB_SUB_THREAD_ERR,e);
+            }
+            LOG.debug("fastLoader putData size {}",datas.size());
+            datas.clear();
+        }
+
+        private String getIpPort(Connection connection) {
+            if (!(connection instanceof YasConnection)) {
+                throw DataXException.asDataXException(DBUtilErrorCode.YASHANDB_SUB_THREAD_ERR, "yashandbwriter Only "
+                        + "supports connection of Yashan");
+            }
+            HostSpec hostSpec= ((YasConnection)connection).getSession().getHostSpec();
+            return hostSpec.toString();
+        }
+
+        private int getlistSize () {
+            int sendCountAtOnce = fastLoaderParam.getInt("sendCountAtOnce",10000);
+            int readerCount = fastLoaderParam.getInt("readerCount",2);
+            int maxWaitLineCount = fastLoaderParam.getInt("maxWaitLineCount",0);
+            return maxWaitLineCount == 0 ? sendCountAtOnce*readerCount/2 : Math.min(sendCountAtOnce*readerCount/2,
+                    maxWaitLineCount/2);
+        }
+        private Properties getConnectionProperties() {
+            Properties info = new Properties();
+            info.setProperty("user", username);
+            info.setProperty("password", password);
+            if (!jdbcUrl.contains("?")) {
+                return info;
+            }
+            String[] params = jdbcUrl.split("\\?")[1].split("&");
+            for (String param:params) {
+                if (!param.contains("=")) {
+                    continue;
+                }
+                String[] keyValue = param.split("=");
+                info.setProperty(keyValue[0].trim(),keyValue[1].trim());
+
+            }
+            return info;
+        }
+
+        private FastLoader createFastLoader(Connection connection) throws SQLException {
+            LOG.info("start create fastLoader");
+            String mode = fastLoaderParam.getString("mode", LoaderConstants.BATCH_MODE);
+            FastLoader fastLoader = FastLoaderFactory.generateFastLoader(mode, getIpPort(connection), getConnectionProperties());
+
+            fastLoader.setColumnNames(StringUtils.join(columns.toArray(),","));
+
+            fastLoader.setCommitCount(fastLoaderParam.getInt("commitCount",0));
+            fastLoader.setSendCountAtOnce(fastLoaderParam.getInt("sendCountAtOnce",10000));
+            fastLoader.setReaderCount(fastLoaderParam.getInt("readerCount",2));
+            fastLoader.setSenderCount(fastLoaderParam.getInt("senderCount",2));
+            fastLoader.setMaxWaitLineCount(fastLoaderParam.getInt("maxWaitLineCount",0));
+            fastLoader.setIsDeduplicated(fastLoaderParam.getBool("deduplicated",false));
+            fastLoader.prepare(table);
+
+            LOG.info("create fastLoader finished. write mode:{}, table:{}, fields:{}",mode,table,columns);
+            LOG.info("fastLoaderParam:{}",fastLoaderParam.toJSON());
+            return fastLoader;
         }
 
         private void closeStatement() {

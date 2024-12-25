@@ -837,8 +837,9 @@ public class YashanRdbmsDBWriter extends CommonRdbmsWriter {
             int sendCountAtOnce = fastLoaderParam.getInt("sendCountAtOnce",10000);
             int readerCount = fastLoaderParam.getInt("readerCount",2);
             int maxWaitLineCount = fastLoaderParam.getInt("maxWaitLineCount",0);
-            return maxWaitLineCount == 0 ? sendCountAtOnce*readerCount/2 : Math.min(sendCountAtOnce*readerCount/2,
-                    maxWaitLineCount/2);
+            int listSize = maxWaitLineCount == 0 ? sendCountAtOnce*readerCount/2 :
+                    Math.min(sendCountAtOnce*readerCount/2, maxWaitLineCount/2);
+            return Math.max(listSize,1);
         }
         private Properties getConnectionProperties() {
             Properties info = new Properties();

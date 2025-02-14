@@ -756,7 +756,7 @@ public class YashanRdbmsDBWriter extends CommonRdbmsWriter {
                                             this.columnNumber));
                 }
 
-                List<Object> values = new ArrayList<>(record.getColumnNumber());
+                List<Object> values = new ArrayList<>(record.getColumnNumber() + 1);
                 for (int i = 0; i < record.getColumnNumber(); i++) {
                     try{
                         values.add(convertToValue(i, record.getColumn(i)));
@@ -765,6 +765,7 @@ public class YashanRdbmsDBWriter extends CommonRdbmsWriter {
                     }
 
                 }
+                values.add(record);
                 datas.add(values);
                 if (datas.size() == listSize) {
                     putDataToFastloader(fastLoader,datas);
@@ -793,14 +794,8 @@ public class YashanRdbmsDBWriter extends CommonRdbmsWriter {
                         progress.getTotalCount(), progress.getErrorCount(), progress.getInsertedCount(), progress.getPercentage());
             }
             if (progress.getErrorCount() > 0) {
-                String[] msgs = progress.getErrorMsg().toString().split("\n");
                 LOG.warn("fastloader result:[total count:{}, error count:{}]",
                         progress.getTotalCount(), progress.getErrorCount());
-                Record defaultRecord = new DefaultRecord();
-                defaultRecord.addColumn(new StringColumn(""));
-                for (int i = 0; i < progress.getErrorCount(); i++) {
-                        taskPluginCollector.collectDirtyRecord(defaultRecord, msgs[i]);
-                }
             }
             try {
                 fastLoader.close(100000, TimeUnit.MILLISECONDS);
@@ -875,6 +870,10 @@ public class YashanRdbmsDBWriter extends CommonRdbmsWriter {
             fastLoader.setIsDeduplicated(fastLoaderParam.getBool("deduplicated",false));
             fastLoader.prepare(table);
 
+            fastLoader.registerErrorCallback((ctxt, lineData, errorMsg) -> {
+                TaskPluginCollector taskPluginCollector = (TaskPluginCollector)ctxt;
+                taskPluginCollector.collectDirtyRecord((Record)lineData.get(lineData.size()-1),errorMsg);
+                return 0;}, taskPluginCollector);
             LOG.info("create fastLoader finished. write mode:{}, table:{}, fields:{}",mode,table,columns);
             LOG.info("fastLoaderParam:{}",fastLoaderParam.toJSON());
             return fastLoader;

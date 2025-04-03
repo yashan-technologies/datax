@@ -1,0 +1,54 @@
+def K8SNAME = "kubernetes-new"
+def BUILD_TIMEOUT = 60
+def String cornstr = BRANCH_NAME == "master" ? "H 3 * * *" : ""
+
+pipeline{
+    agent{
+        kubernetes {
+            cloud K8SNAME
+            yamlFile 'devOps/centos-8c-32g.yaml'
+            workspaceVolume dynamicPVC(accessModes: 'ReadWriteMany', storageClassName: 'centos-test-storage')
+        }
+    }
+    triggers {
+        cron(cornstr)
+    }
+    options { 
+        timeout(BUILD_TIMEOUT)
+        timestamps()
+        skipDefaultCheckout()
+        parallelsAlwaysFailFast()
+        disableConcurrentBuilds(abortPrevious: true)
+        buildDiscarder(logRotator(numToKeepStr:'10'))
+    }
+    stages {
+        stage('build') {
+            steps{
+                cleanWs()
+                checkout scm
+                sh """
+                git clone git@git.yasdb.com:test1/ciscript.git
+
+                bash ciscript/L2_L3_docker/docker_build_datax.sh ${JOB_NAME} ${BRANCH_NAME} build
+                """
+            }
+        }
+        stage('archive_pkg') {
+            when {
+                allOf {
+                    equals expected: 'SUCCESS', actual: currentBuild.currentResult
+                    anyOf {
+                        triggeredBy 'UserIdCause'
+                        triggeredBy 'TimerTrigger'
+                        triggeredBy 'BuildUpstreamCause'
+                    }
+                }
+            }
+            steps{
+                sh """
+                bash ciscript/L2_L3_docker/docker_build_datax.sh ${JOB_NAME} ${BRANCH_NAME} archive
+                """
+            }
+        }
+    }
+}
